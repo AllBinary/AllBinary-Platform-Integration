@@ -30,10 +30,7 @@ import org.microemu.device.EmulatorContext;
 import org.microemu.device.FontManager;
 import org.microemu.device.InputMethod;
 import org.microemu.device.swt.SwtDeviceDisplay;
-import org.microemu.device.swt.SwtDeviceDisplay;
 import org.microemu.device.swt.SwtFontManager;
-import org.microemu.device.swt.SwtFontManager;
-import org.microemu.device.swt.SwtInputMethod;
 import org.microemu.device.swt.SwtInputMethod;
 
 public class SwtEmulatorContext implements EmulatorContext {

@@ -245,13 +245,12 @@ public class BareMain extends Common
 		this(shell, null);
 	}
 
-	protected BareMain(final Shell shell, final DeviceEntry defaultDevice) {
-		super(new EmulatorContext() {
-			private InputMethod inputMethod = new SwtInputMethod();
+	private static final class DesktopEmulatorContext implements EmulatorContext {
+		private InputMethod inputMethod = new SwtInputMethod();
 
-			private DeviceDisplay deviceDisplay = SwtDeviceDisplay.getInstance(this); //new SwtDeviceDisplay(this);
+		private final DeviceDisplay deviceDisplay;
 
-                        class OpenGLESWithSwtFontManager extends SwtFontManager {
+                        static class OpenGLESWithSwtFontManager extends SwtFontManager {
                             
                             private final SWTJOGLProcessor swtJOGLProcessor = SWTJOGLProcessor.getInstance();                            
 //                            @Override
@@ -277,44 +276,52 @@ public class BareMain extends Common
                         };
                         
                         private final SWTJOGLProcessor swtJOGLProcessor = SWTJOGLProcessor.getInstance();
-			private FontManager fontManager = this.swtJOGLProcessor.isJOGL() ? new OpenGLESWithSwtFontManager() : new SwtFontManager();
+		private final FontManager fontManager;
 
-			public DisplayComponent getDisplayComponent() {
-				return devicePanel.getDisplayComponent();
-			}
+		public DisplayComponent getDisplayComponent() {
+			return devicePanel.getDisplayComponent();
+		}
 
-			public InputMethod getDeviceInputMethod() {
-				return inputMethod;
-			}
+		public InputMethod getDeviceInputMethod() {
+			return inputMethod;
+		}
 
-			public DeviceDisplay getDeviceDisplay() {
-				return deviceDisplay;
-			}
+		public DeviceDisplay getDeviceDisplay() {
+			return deviceDisplay;
+		}
 
-			public FontManager getDeviceFontManager() {
-				return fontManager;
-			}
+		public FontManager getDeviceFontManager() {
+			return fontManager;
+		}
 
-			public InputStream getResourceAsStream(final String name) {
-				return MIDletBridge.getCurrentMIDlet().getClass().getResourceAsStream(name);
-			}
+		public InputStream getResourceAsStream(final String name) {
+			return MIDletBridge.getCurrentMIDlet().getClass().getResourceAsStream(name);
+		}
 
-			public boolean platformRequest(final String URL) {
-				new Thread(new ARunnable() {
-					public void run() {
-						Message.info("MIDlet requests that the device handle the following URL: " + URL);
-					}
-				}).start();
+		public boolean platformRequest(final String URL) {
+			new Thread(new ARunnable() {
+				public void run() {
+					Message.info("MIDlet requests that the device handle the following URL: " + URL);
+				}
+			}).start();
 
-				return false;
-			}
+			return false;
+		}
 
-			@Override
-			public InputStream getResourceAsStream(Class origClass, String name) {
-				// TODO Auto-generated method stub
-				return null;
-			}
-		}, NullUtil.getInstance().NULL_OBJECT);
+		@Override
+		public InputStream getResourceAsStream(Class origClass, String name) {
+			// TODO Auto-generated method stub
+			return null;
+		}
+
+		DesktopEmulatorContext() {
+			this.deviceDisplay = SwtDeviceDisplay.getInstance(this);
+			this.fontManager = this.swtJOGLProcessor.isJOGL() ? new OpenGLESWithSwtFontManager() : new SwtFontManager();
+		}
+	}
+
+	protected BareMain(final Shell shell, final DeviceEntry defaultDevice) {
+		super(new DesktopEmulatorContext(), NullUtil.getInstance().NULL_OBJECT);
 
 		initInterface(shell);
 
@@ -461,7 +468,7 @@ public class BareMain extends Common
 
             //this.removeNotify();
 
-            this.dispose();
+            Common.dispose();
             //this.setUndecorated(false);
             //this.pack();
             //this.setResizable(true);

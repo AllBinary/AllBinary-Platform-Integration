@@ -33,7 +33,6 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import org.allbinary.logic.NullUtil;
 
 import org.eclipse.swt.SWT;
@@ -228,50 +227,57 @@ public class Swt2 extends Common {
 		this(shell, null);
 	}
 
+	private static final class DesktopEmulatorContext implements EmulatorContext {
+		private InputMethod inputMethod = new SwtInputMethod();
+
+		private final DeviceDisplay deviceDisplay;
+
+		private final FontManager fontManager;
+
+		public DisplayComponent getDisplayComponent() {
+			return devicePanel.getDisplayComponent();
+		}
+
+		public InputMethod getDeviceInputMethod() {
+			return inputMethod;
+		}
+
+		public DeviceDisplay getDeviceDisplay() {
+			return deviceDisplay;
+		}
+
+		public FontManager getDeviceFontManager() {
+			return fontManager;
+		}
+
+		public InputStream getResourceAsStream(String name) {
+			return MIDletBridge.getCurrentMIDlet().getClass().getResourceAsStream(name);
+		}
+
+		public boolean platformRequest(final String URL) {
+			new Thread(new ARunnable() {
+				public void run() {
+					Message.info("MIDlet requests that the device handle the following URL: " + URL);
+				}
+			}).start();
+
+			return false;
+		}
+
+		@Override
+		public InputStream getResourceAsStream(Class origClass, String name) {
+			// TODO Auto-generated method stub
+			return null;
+		}
+
+		DesktopEmulatorContext() {
+			this.deviceDisplay = SwtDeviceDisplay.getInstance(this);
+			this.fontManager = new SwtFontManager();
+		}
+	}
+
 	protected Swt2(Shell shell, DeviceEntry defaultDevice) {
-		super(new EmulatorContext() {
-			private InputMethod inputMethod = new SwtInputMethod();
-
-			private DeviceDisplay deviceDisplay = SwtDeviceDisplay.getInstance(this); //new SwtDeviceDisplay(this);
-
-			private FontManager fontManager = new SwtFontManager();
-
-			public DisplayComponent getDisplayComponent() {
-				return devicePanel.getDisplayComponent();
-			}
-
-			public InputMethod getDeviceInputMethod() {
-				return inputMethod;
-			}
-
-			public DeviceDisplay getDeviceDisplay() {
-				return deviceDisplay;
-			}
-
-			public FontManager getDeviceFontManager() {
-				return fontManager;
-			}
-
-			public InputStream getResourceAsStream(String name) {
-				return MIDletBridge.getCurrentMIDlet().getClass().getResourceAsStream(name);
-			}
-
-			public boolean platformRequest(final String URL) {
-				new Thread(new ARunnable() {
-					public void run() {
-						Message.info("MIDlet requests that the device handle the following URL: " + URL);
-					}
-				}).start();
-
-				return false;
-			}
-
-			@Override
-			public InputStream getResourceAsStream(Class origClass, String name) {
-				// TODO Auto-generated method stub
-				return null;
-			}
-		}, NullUtil.getInstance().NULL_OBJECT);
+		super(new DesktopEmulatorContext(), NullUtil.getInstance().NULL_OBJECT);
 
 		initInterface(shell);
 
@@ -402,12 +408,6 @@ public class Swt2 extends Common {
 		shell.pack();
 		shell.open();
 
-		String midletString;
-		try {
-			midletString = (String) params.iterator().next();
-		} catch (NoSuchElementException ex) {
-			midletString = null;
-		}
 		app.initMIDlet(false);
 
 		while (!shell.isDisposed()) {

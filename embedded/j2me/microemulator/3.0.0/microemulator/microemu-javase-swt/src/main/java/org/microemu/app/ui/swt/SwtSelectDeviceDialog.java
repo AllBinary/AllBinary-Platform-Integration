@@ -33,7 +33,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Vector;
 import java.util.jar.Attributes;
-import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 
@@ -132,9 +131,9 @@ public class SwtSelectDeviceDialog extends SwtDialog {
 				ClassLoader classLoader = Common.createExtensionsClassLoader(urls);
 				HashMap devices = new HashMap();
 				for (Iterator it = descriptorEntries.iterator(); it.hasNext();) {
-					JarEntry entry = (JarEntry) it.next();
+					String descriptorName = (String) it.next();
 					try {
-						devices.put(entry.getName(), DeviceImpl.create(emulatorContext, classLoader, entry.getName(),
+						devices.put(descriptorName, DeviceImpl.create(emulatorContext, classLoader, descriptorName,
 								SwtDevice.class));
 					} catch (IOException ex) {
 						Message.error("Error parsing device profile, " + Message.getCauseMessage(ex), ex);

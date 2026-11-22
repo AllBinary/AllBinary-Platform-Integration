@@ -78,7 +78,7 @@ public class SwtSoftButton extends SwtButton implements SoftButton {
 			Rectangle paintable, String alignmentName, Vector commands, Font font) {
 		super(name, shape, keyCode, keyName, new Hashtable());
 
-		this.type = TYPE_COMMAND;
+		this.type = SoftButton.TYPE_COMMAND;
 
 		this.paintable = paintable;
 		this.visible = true;
@@ -106,7 +106,7 @@ public class SwtSoftButton extends SwtButton implements SoftButton {
 	public SwtSoftButton(String name, Rectangle paintable, Image normalImage, Image pressedImage) {
 		super(name, null, Integer.MIN_VALUE, null, null);
 		
-		this.type = TYPE_ICON;
+		this.type = SoftButton.TYPE_ICON;
 		
 		this.paintable = paintable;
 		this.normalImage = normalImage;
@@ -170,7 +170,7 @@ public class SwtSoftButton extends SwtButton implements SoftButton {
 		org.eclipse.swt.graphics.Rectangle clip = g.getClipping();
 		
 		g.setClipping(paintable.x, paintable.y, paintable.width, paintable.height);
-		if (this.type == TYPE_COMMAND) {
+		if (this.type == SoftButton.TYPE_COMMAND) {
 			int xoffset = 0;
 			Device device = DeviceFactory.getDevice();
 			SwtDeviceDisplay deviceDisplay = (SwtDeviceDisplay) device.getDeviceDisplay();
@@ -215,7 +215,7 @@ public class SwtSoftButton extends SwtButton implements SoftButton {
 											.getHeight()), true);
 				}
 			}
-		} else if (this.type == TYPE_ICON) {
+		} else if (this.type == SoftButton.TYPE_ICON) {
                         //SwtImmutableImage
 			if (this.pressed) {
 				g.drawImage((org.eclipse.swt.graphics.Image) this.pressedImage.getImage(), paintable.x, paintable.y);

@@ -57,7 +57,7 @@ public class ImplFactory {
 	 * called initialy from secure contex.
 	 */
 	private static class SingletonHolder {
-		private static ImplFactory instance = new ImplFactory();
+		static final ImplFactory instance = new ImplFactory();
 	}
 
 	private ImplFactory() {

@@ -24,7 +24,7 @@
 
 package org.microemu.app;
 
-import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
@@ -132,16 +132,14 @@ public class Config {
 	private static void loadConfigFile(String configFileName) throws IOException {
 		File configFile = new File(getConfigPath(), configFileName);
 		InputStream is = null;
-		String xml = "";
-		try {
-			InputStream dis = new BufferedInputStream(is = new FileInputStream(configFile));
-			while (dis.available() > 0) {
-				byte[] b = new byte[dis.available()];
-				dis.read(b);
-				xml += new String(b);
-			}
-			Config.configXml = new XMLElement();
-			Config.configXml.parseString(xml);
+        try {
+            is = new FileInputStream(configFile);
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            for (int value = is.read(); value != -1; value = is.read()) {
+                bytes.write(value);
+            }
+            Config.configXml = new XMLElement();
+            Config.configXml.parseString(bytes.toString());
 		} catch (XMLParseException e) {
 			Logger.error(e);
 			Config.createDefaultConfigXml();

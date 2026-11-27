@@ -106,24 +106,27 @@ public class SwtDisplayComponent implements DisplayComponent
             return scaledImage;
         }
 
-	public void paint(SwtGraphics gc) 
-	{
-		synchronized (this) {
-			if (this.displayImage != null) {
-
-                            final SwtMutableImage swtMutableImage = this.getScaledImage(this.displayImage);
-                            
-                            //final SwtGraphics gc2 = ((SwtDisplayGraphics) swtMutableImage.getGraphics()).g;
-                            //gc2.setForeground(gc2.getColor(new RGBA(0, 255, 0, 255)));
-                            //final int border = 10;
-                            //gc2.drawRectangle(border, border, swtMutableImage.getWidth() - border, swtMutableImage.getHeight() - border);
-                            
-                            gc.drawImage(swtMutableImage.image, 0, 0);
-                                                        
-                            swtMutableImage.image.dispose();
-			}
-		}
-	}
+	public void paint(SwtGraphics gc)
+    {
+        synchronized (this) {
+            final Device device = DeviceFactory.getDevice();
+            if (device == null) {
+                return;
+            }
+            final SwtDeviceDisplay display = (SwtDeviceDisplay) device.getDeviceDisplay();
+            final DisplayInfoSingleton info = DisplayInfoSingleton.getInstance();
+            final int width = info.getLastWidth();
+            final int height = info.getLastHeight();
+            if (width <= 0 || height <= 0) {
+                return;
+            }
+            // Paint into the SWT surface rather than allocating a scaled image on each frame.
+            display.paintDisplayable(gc, 0, 0, width, height);
+            if (!display.isFullScreenMode()) {
+                display.paintControls(gc);
+            }
+        }
+    }
 
 //        int lastWidth = -1;
 //        int lastHeight = -1;

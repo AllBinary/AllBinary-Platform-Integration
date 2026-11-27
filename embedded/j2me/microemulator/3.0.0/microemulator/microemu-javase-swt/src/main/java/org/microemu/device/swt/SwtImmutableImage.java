@@ -31,6 +31,13 @@ import org.eclipse.swt.graphics.ImageData;
 import org.microemu.app.ui.swt.SwtDeviceComponent;
 
 public class SwtImmutableImage extends javax.microedition.lcdui.Image {
+    /**
+     * Wraps an existing SWT image without decoding its pixel data again.
+     */
+    public static SwtImmutableImage newFromNative(final String name, final org.eclipse.swt.graphics.Image image) {
+        return new SwtImmutableImage(name, image);
+    }
+
 
     private final String FONT_ATLAS = CanvasStrings.getInstance().FONT_ATLAS;
 

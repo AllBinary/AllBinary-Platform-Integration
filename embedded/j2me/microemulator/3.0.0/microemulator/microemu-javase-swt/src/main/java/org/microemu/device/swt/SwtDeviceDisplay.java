@@ -25,6 +25,7 @@
 package org.microemu.device.swt;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -50,6 +51,7 @@ import org.allbinary.logic.communication.log.LogUtil;
 import org.allbinary.logic.string.StringMaker;
 
 import org.eclipse.swt.graphics.Font;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGBA;
 //import org.eclipse.swt.graphics.RGB;
@@ -76,6 +78,8 @@ import org.microemu.device.impl.SoftButton;
 
 public class SwtDeviceDisplay extends DeviceDisplayImpl {
     protected final LogUtil logUtil = LogUtil.getInstance();
+    private final Hashtable<String, SwtImmutableImage> systemImages =
+        new Hashtable<String, SwtImmutableImage>();
 
     
     private final CommonStrings commonStrings = CommonStrings.getInstance();
@@ -532,7 +536,21 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 
         private final String URL = "URL";
 	public Image createSystemImage(URL url) throws IOException {
-		return new SwtImmutableImage( this.URL, SwtDeviceComponent.createImage(url.openStream()));
+		if (url.toString().startsWith("file:")) {
+            final String path = url.getPath();
+            if (new File(path).isFile()) {
+                SwtImmutableImage cached = systemImages.get(path);
+                if (cached == null) {
+                    final org.eclipse.swt.graphics.Image nativeImage =
+                        new org.eclipse.swt.graphics.Image(Display.getCurrent(), path);
+                    cached = new SwtImmutableImage(this.URL, (javax.microedition.lcdui.PostLoadImageProcessor) null);
+                    cached.init(nativeImage);
+                    systemImages.put(path, cached);
+                }
+                return cached;
+            }
+        }
+        return new SwtImmutableImage( this.URL, SwtDeviceComponent.createImage(url.openStream()));
                 //return new SwtMutableImage( URL, SwtDeviceComponent.createImage(url.openStream()));
 	}
 

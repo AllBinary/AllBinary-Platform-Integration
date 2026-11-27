@@ -605,7 +605,24 @@ public Image (Device device, String filename) {
 	//if (filename == null) SWT.error(SWT.ERROR_NULL_ARGUMENT);
 	initNative(filename);
 	if (this.handle == 0) init(new ImageData(filename));
+    normalizeTransparentAlpha();
 	init();
+}
+
+// Represent a completely transparent file image without per-pixel blending.
+private void normalizeTransparentAlpha() {
+    if (this.alpha != -1 || this.alphaData == null) {
+        return;
+    }
+    int i = 0;
+    while (i < this.alphaData.length) {
+        if (this.alphaData[i] != 0) {
+            return;
+        }
+        i++;
+    }
+    this.alpha = 0;
+    this.alphaData = null;
 }
 
 void initNative(String filename) {

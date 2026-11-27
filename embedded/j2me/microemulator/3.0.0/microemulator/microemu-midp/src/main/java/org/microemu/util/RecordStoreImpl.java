@@ -123,8 +123,14 @@ public class RecordStoreImpl extends RecordStore
 			this.lastRecordId = recordId;
 		}
 		dis.readInt(); // TODO Tag
-		byte[] data = new byte[dis.readInt()];
-		dis.read(data, 0, data.length);
+		int length = dis.readInt();
+        if (length < 0 || length > dis.available()) {
+            throw new IOException("Invalid record payload length");
+        }
+        byte[] data = new byte[length];
+        for (int offset = 0; offset < length; offset++) {
+            data[offset] = dis.readByte();
+        }
 		this.records.put(new Integer(recordId), data);
 	}
 	

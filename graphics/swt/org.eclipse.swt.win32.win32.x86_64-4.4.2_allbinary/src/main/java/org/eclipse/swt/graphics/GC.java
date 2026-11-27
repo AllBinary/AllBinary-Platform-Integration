@@ -2191,7 +2191,7 @@ public void drawString (String string, int x, int y, boolean isTransparent) {
 	long /*int*/ gdipGraphics = this.data.gdipGraphics;
 	if (gdipGraphics != 0) {
 		checkGC(FONT | FOREGROUND | (isTransparent ? 0 : BACKGROUND));
-		drawText(gdipGraphics, string, x, y, isTransparent ? SWT.DRAW_TRANSPARENT : 0, null);
+		drawTextGDIP(gdipGraphics, string, x, y, isTransparent ? SWT.DRAW_TRANSPARENT : 0, true, null);
 		return;
 	}
 	int rop2 = 0;

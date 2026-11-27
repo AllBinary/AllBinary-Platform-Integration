@@ -151,6 +151,9 @@ public class Alert extends Screen
 
 	public void setImage(Image img)
 	{
+                if (img == null) {
+                    img = NullImage.NULL_IMAGE;
+                }
 		if (this.alertContent == null) {
 			this.alertContent = new ImageStringItem(null, img, null);
 		}
@@ -202,7 +205,7 @@ public class Alert extends Screen
 		}
 		
 		if (this.alertContent == null) {
-			this.alertContent = new ImageStringItem(null, null, str);
+			this.alertContent = new ImageStringItem(null, NullImage.NULL_IMAGE, str);
 		}
 
 		this.alertContent.setText(str);

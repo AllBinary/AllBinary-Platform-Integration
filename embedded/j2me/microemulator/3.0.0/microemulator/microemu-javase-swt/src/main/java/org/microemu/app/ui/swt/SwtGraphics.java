@@ -29,6 +29,7 @@ import java.util.Iterator;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Device;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontMetrics;
 import org.eclipse.swt.graphics.GC;
@@ -42,7 +43,7 @@ import org.eclipse.swt.widgets.Display;
 
 public class SwtGraphics 
 {
-	private Display display;
+	private Device display;
 	private GC gc;
 	private int transX = 0;
 	private int transY = 0;
@@ -59,6 +60,7 @@ public class SwtGraphics
 	public SwtGraphics(GC gc)
 	{
 		this.gc = gc;
+                this.display = gc.getDevice();
 	}
 
 

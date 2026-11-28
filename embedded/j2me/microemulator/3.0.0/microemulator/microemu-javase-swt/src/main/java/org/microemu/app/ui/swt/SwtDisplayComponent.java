@@ -56,6 +56,7 @@ public class SwtDisplayComponent implements DisplayComponent
     
 	private Canvas deviceCanvas;
 	private SwtMutableImage displayImage = null;
+	private Displayable renderedDisplayable;
 	private DisplayRepaintListener displayRepaintListener;
 	
 	private Runnable redrawRunnable = new ARunnable()
@@ -120,7 +121,17 @@ public class SwtDisplayComponent implements DisplayComponent
             if (width <= 0 || height <= 0) {
                 return;
             }
-            // Paint into the SWT surface rather than allocating a scaled image on each frame.
+            // repaintRequest already rendered this frame, including the device controls.
+            // On first exposure or resize a matching frame may not be available yet.
+            if (this.displayImage != null && this.displayImage.getWidth() == width
+                    && this.displayImage.getHeight() == height) {
+                final MIDletAccess midlet = MIDletBridge.getMIDletAccess();
+                final DisplayAccess access = midlet == null ? null : midlet.getDisplayAccess();
+                if (access != null && access.getCurrent() == this.renderedDisplayable) {
+                    gc.drawImage(this.displayImage.image, 0, 0);
+                    return;
+                }
+            }
             display.paintDisplayable(gc, 0, 0, width, height);
             if (!display.isFullScreenMode()) {
                 display.paintControls(gc);
@@ -167,7 +178,7 @@ public class SwtDisplayComponent implements DisplayComponent
 			try {
                                 //TWB - SwtDeviceDisplay - this is where the paint processing is called
 				//deviceDisplay.paintDisplayable(gc, x, y, width, height);
-                                deviceDisplay.paintDisplayable(gc, x, y, lastWidth, lastHeight);
+                                deviceDisplay.paintDisplayable(gc, 0, 0, lastWidth, lastHeight);
 				if (!deviceDisplay.isFullScreenMode()) {
 					deviceDisplay.paintControls(gc);
 				}
@@ -191,6 +202,7 @@ public class SwtDisplayComponent implements DisplayComponent
 				}
                                                                 
 				this.displayImage = image;
+				this.renderedDisplayable = current;
 			}
 			
 			//fireDisplayRepaint(displayImage);

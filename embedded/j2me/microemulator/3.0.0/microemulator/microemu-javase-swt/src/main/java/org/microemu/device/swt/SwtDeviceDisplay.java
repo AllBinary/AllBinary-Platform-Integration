@@ -53,6 +53,7 @@ import org.allbinary.logic.string.StringMaker;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.PaletteData;
 import org.eclipse.swt.graphics.RGBA;
 //import org.eclipse.swt.graphics.RGB;
 import org.microemu.DisplayAccess;
@@ -605,6 +606,17 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 	}
 
         private final String RGB = "from_rgb";
+	//An ARGB int as a pixel of a direct palette, the reverse of PaletteData.getRGB
+	private int toPixel(final PaletteData palette, final int argb) {
+		final int red = (argb >>> 16) & 0xFF;
+		final int green = (argb >>> 8) & 0xFF;
+		final int blue = argb & 0xFF;
+		final int redPart = (palette.redShift < 0) ? red << -palette.redShift : red >>> palette.redShift;
+		final int greenPart = (palette.greenShift < 0) ? green << -palette.greenShift : green >>> palette.greenShift;
+		final int bluePart = (palette.blueShift < 0) ? blue << -palette.blueShift : blue >>> palette.blueShift;
+		return (redPart & palette.redMask) | (greenPart & palette.greenMask) | (bluePart & palette.blueMask);
+	}
+
 	public Image createRGBImage(int[] rgb, int width, int height, boolean processAlpha) {
 		if (rgb == null)
 			throw new NullPointerException();
@@ -626,8 +638,30 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 			rgb = rgbAux;
 		}
 
+		//The blank SWT image is a 32 bit DIB on Windows (masks 0xFF00/0xFF0000/0xFF000000), so the ARGB ints are moved
+		//to the pixel order of its palette, and the alpha goes to the alpha data instead of a color byte.
+		final PaletteData palette = imageData.palette;
+		final boolean isARGBOrder = palette.redMask == 0xFF0000 && palette.greenMask == 0xFF00 && palette.blueMask == 0xFF;
+		final int[] pixels;
+		if (palette.isDirect && !isARGBOrder) {
+			final int size = width * height;
+			pixels = new int[size];
+			for (int i = 0; i < size; i++) {
+				pixels[i] = this.toPixel(palette, rgb[i]);
+			}
+		} else {
+			pixels = rgb;
+		}
+
+		final byte[] alphas = new byte[width];
 		for (int y = 0; y < height; y++) {
-			imageData.setPixels(0, y, width, rgb, y * width);
+			imageData.setPixels(0, y, width, pixels, y * width);
+			if (processAlpha) {
+				for (int x = 0; x < width; x++) {
+					alphas[x] = (byte) (rgb[y * width + x] >>> 24);
+				}
+				imageData.setAlphas(0, y, width, alphas, 0);
+			}
 		}
 
 //		ImageFilter filter = null;

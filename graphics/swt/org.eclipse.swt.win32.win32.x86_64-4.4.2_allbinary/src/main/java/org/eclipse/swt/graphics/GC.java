@@ -22,6 +22,7 @@ import org.eclipse.swt.internal.gdip.PointF;
 import org.eclipse.swt.internal.gdip.Rect;
 import org.eclipse.swt.internal.gdip.RectF;
 import org.eclipse.swt.internal.win32.BITMAP;
+import org.eclipse.swt.internal.win32.BLENDFUNCTION;
 import org.eclipse.swt.internal.win32.BITMAPINFOHEADER;
 import org.eclipse.swt.internal.win32.GCP_RESULTS;
 import org.eclipse.swt.internal.win32.GRADIENT_RECT;
@@ -1223,68 +1224,72 @@ void drawBitmapAlpha(Image srcImage, int srcX, int srcY, int srcWidth, int srcHe
 		return;
 	}
 
-//	boolean alphaBlendSupport = OS.IsWinNT && OS.WIN32_VERSION >= OS.VERSION(4, 10);
-//	boolean isPrinter = OS.GetDeviceCaps(handle, OS.TECHNOLOGY) == OS.DT_RASPRINTER;
-//	if (alphaBlendSupport && isPrinter) {
-//		int caps = OS.GetDeviceCaps(handle, OS.SHADEBLENDCAPS);
-//		if (caps != 0) {
-//			if (srcImage.alpha != -1) {
-//				alphaBlendSupport = (caps & OS.SB_CONST_ALPHA) != 0;
-//			} else {
-//				alphaBlendSupport = (caps & OS.SB_PIXEL_ALPHA) != 0;
-//			}
-//		}
-//	}
-//	if (alphaBlendSupport) {
-//		BLENDFUNCTION blend = new BLENDFUNCTION();
-//		blend.BlendOp = OS.AC_SRC_OVER;
-//		long /*int*/ srcHdc = OS.CreateCompatibleDC(handle);
-//		long /*int*/ oldSrcBitmap = OS.SelectObject(srcHdc, srcImage.handle);
-//		if (srcImage.alpha != -1) {
-//			blend.SourceConstantAlpha = (byte)srcImage.alpha;
-//			OS.AlphaBlend(handle, destX, destY, destWidth, destHeight, srcHdc, srcX, srcY, srcWidth, srcHeight, blend);
-//		} else {
-//			long /*int*/ memDib = Image.createDIB(srcWidth, srcHeight, 32);
-//			if (memDib == 0) SWT.error(SWT.ERROR_NO_HANDLES);
-//			long /*int*/ memHdc = OS.CreateCompatibleDC(handle);
-//			long /*int*/ oldMemBitmap = OS.SelectObject(memHdc, memDib);
-//			BITMAP dibBM = new BITMAP();
-//			OS.GetObject(memDib, BITMAP.sizeof, dibBM);
-//			OS.BitBlt(memHdc, 0, 0, srcWidth, srcHeight, srcHdc, srcX, srcY, OS.SRCCOPY);
-//			byte[] srcData = new byte[dibBM.bmWidthBytes * dibBM.bmHeight];
-//			OS.MoveMemory(srcData, dibBM.bmBits, srcData.length);
-//			final int apinc = imgWidth - srcWidth;
-//			int ap = srcY * imgWidth + srcX, sp = 0;
-//			byte[] alphaData = srcImage.alphaData;
-//			for (int y = 0; y < srcHeight; ++y) {
-//				for (int x = 0; x < srcWidth; ++x) {
-//					int alpha = alphaData[ap++] & 0xff;
-//					int r = ((srcData[sp + 0] & 0xFF) * alpha) + 128;
-//					r = (r + (r >> 8)) >> 8;
-//					int g = ((srcData[sp + 1] & 0xFF) * alpha) + 128;
-//					g = (g + (g >> 8)) >> 8;
-//					int b = ((srcData[sp + 2] & 0xFF) * alpha) + 128;
-//					b = (b + (b >> 8)) >> 8;								
-//					srcData[sp+0] = (byte)r;
-//					srcData[sp+1] = (byte)g;
-//					srcData[sp+2] = (byte)b;
-//					srcData[sp+3] = (byte)alpha;
-//					sp += 4;
-//				}
-//				ap += apinc;
-//			}
-//			OS.MoveMemory(dibBM.bmBits, srcData, srcData.length);
-//			blend.SourceConstantAlpha = (byte)0xff;
-//			blend.AlphaFormat = OS.AC_SRC_ALPHA;
-//			OS.AlphaBlend(handle, destX, destY, destWidth, destHeight, memHdc, 0, 0, srcWidth, srcHeight, blend);
-//			OS.SelectObject(memHdc, oldMemBitmap);
-//			OS.DeleteDC(memHdc);
-//			OS.DeleteObject(memDib);
-//		}
-//		OS.SelectObject(srcHdc, oldSrcBitmap);
-//		OS.DeleteDC(srcHdc);
-//		return;
-//	}
+	//AllBinary 2026-12-10: the stock SWT 4.4.2 OS.AlphaBlend (msimg32) branch is used again. It had been commented
+	//out since this fork was first committed (2025-07-04, no reason recorded), so every image with alpha was
+	//composed pixel by pixel in Java (and in every converted language) on each draw. The Java loop below stays as the
+	//fallback when AlphaBlend is not supported (old Windows or a printer without blend caps).
+	boolean alphaBlendSupport = OS.IsWinNT && OS.WIN32_VERSION >= OS.VERSION(4, 10);
+	boolean isPrinter = OS.GetDeviceCaps(handle, OS.TECHNOLOGY) == OS.DT_RASPRINTER;
+	if (alphaBlendSupport && isPrinter) {
+		int caps = OS.GetDeviceCaps(handle, OS.SHADEBLENDCAPS);
+		if (caps != 0) {
+			if (srcImage.alpha != -1) {
+				alphaBlendSupport = (caps & OS.SB_CONST_ALPHA) != 0;
+			} else {
+				alphaBlendSupport = (caps & OS.SB_PIXEL_ALPHA) != 0;
+			}
+		}
+	}
+	if (alphaBlendSupport) {
+		BLENDFUNCTION blend = new BLENDFUNCTION();
+		blend.BlendOp = OS.AC_SRC_OVER;
+		long /*int*/ srcHdc = OS.CreateCompatibleDC(handle);
+		long /*int*/ oldSrcBitmap = OS.SelectObject(srcHdc, srcImage.handle);
+		if (srcImage.alpha != -1) {
+			blend.SourceConstantAlpha = (byte)srcImage.alpha;
+			OS.AlphaBlend(handle, destX, destY, destWidth, destHeight, srcHdc, srcX, srcY, srcWidth, srcHeight, blend);
+		} else {
+			long /*int*/ memDib = Image.createDIB(srcWidth, srcHeight, 32);
+			if (memDib == 0) SWT.error(SWT.ERROR_NO_HANDLES);
+			long /*int*/ memHdc = OS.CreateCompatibleDC(handle);
+			long /*int*/ oldMemBitmap = OS.SelectObject(memHdc, memDib);
+			BITMAP dibBM = new BITMAP();
+			OS.GetObject(memDib, BITMAP.sizeof, dibBM);
+			OS.BitBlt(memHdc, 0, 0, srcWidth, srcHeight, srcHdc, srcX, srcY, OS.SRCCOPY);
+			byte[] srcData = new byte[dibBM.bmWidthBytes * dibBM.bmHeight];
+			OS.MoveMemory(srcData, dibBM.bmBits, srcData.length);
+			final int apinc = imgWidth - srcWidth;
+			int ap = srcY * imgWidth + srcX, sp = 0;
+			byte[] alphaData = srcImage.alphaData;
+			for (int y = 0; y < srcHeight; ++y) {
+				for (int x = 0; x < srcWidth; ++x) {
+					int alpha = alphaData[ap++] & 0xff;
+					int r = ((srcData[sp + 0] & 0xFF) * alpha) + 128;
+					r = (r + (r >> 8)) >> 8;
+					int g = ((srcData[sp + 1] & 0xFF) * alpha) + 128;
+					g = (g + (g >> 8)) >> 8;
+					int b = ((srcData[sp + 2] & 0xFF) * alpha) + 128;
+					b = (b + (b >> 8)) >> 8;								
+					srcData[sp+0] = (byte)r;
+					srcData[sp+1] = (byte)g;
+					srcData[sp+2] = (byte)b;
+					srcData[sp+3] = (byte)alpha;
+					sp += 4;
+				}
+				ap += apinc;
+			}
+			OS.MoveMemory(dibBM.bmBits, srcData, srcData.length);
+			blend.SourceConstantAlpha = (byte)0xff;
+			blend.AlphaFormat = OS.AC_SRC_ALPHA;
+			OS.AlphaBlend(handle, destX, destY, destWidth, destHeight, memHdc, 0, 0, srcWidth, srcHeight, blend);
+			OS.SelectObject(memHdc, oldMemBitmap);
+			OS.DeleteDC(memHdc);
+			OS.DeleteObject(memDib);
+		}
+		OS.SelectObject(srcHdc, oldSrcBitmap);
+		OS.DeleteDC(srcHdc);
+		return;
+	}
 
 	/* Check clipping */
 	Rectangle rect = getClipping();

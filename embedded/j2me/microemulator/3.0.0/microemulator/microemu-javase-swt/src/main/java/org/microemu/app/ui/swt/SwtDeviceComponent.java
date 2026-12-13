@@ -68,6 +68,7 @@ import org.microemu.device.Device;
 import org.microemu.device.DeviceFactory;
 import org.microemu.device.impl.Rectangle;
 import org.microemu.device.impl.SoftButton;
+import org.microemu.device.swt.RGBImageFilter;
 import org.microemu.device.swt.SwtButton;
 import org.microemu.device.swt.SwtDeviceDisplay;
 import org.microemu.device.swt.SwtImmutableImage;
@@ -81,6 +82,8 @@ public class SwtDeviceComponent extends Canvas {
 	private SwtDisplayComponent dc;
 
 	private Image fBuffer = null;
+	private int bufferWidth;
+	private int bufferHeight;
 
 	private SwtButton prevOverButton;
 
@@ -557,18 +560,17 @@ public class SwtDeviceComponent extends Canvas {
 		if (size.x <= 0 || size.y <= 0)
 			return;
 
-		if (this.fBuffer != null) {
-			org.eclipse.swt.graphics.Rectangle r = fBuffer.getBounds();
-			if (r.width != size.x || r.height != size.y) {
-				fBuffer.dispose();
-				fBuffer = null;
-			}
-		}
+		if (fBuffer != null && (bufferWidth != size.x || bufferHeight != size.y)) {
+            fBuffer.dispose();
+            fBuffer = null;
+        }
 		if (fBuffer == null) {
 			fBuffer = new Image(getDisplay(), size.x, size.y);
+            bufferWidth = size.x;
+            bufferHeight = size.y;
 		}
 
-		SwtGraphics gc = new SwtGraphics(new GC(fBuffer));
+		SwtGraphics gc = SwtGraphics.forImage(fBuffer);
 		try {
 			Device device = DeviceFactory.getDevice();
 
@@ -776,6 +778,59 @@ public class SwtDeviceComponent extends Canvas {
                             } else {
                                 throw new RuntimeException("depth: " + data.depth);
                             }
+			} else if (filter instanceof RGBImageFilter && (data.depth == 24 || (data.depth == 32 && data.alphaData != null))) {
+                            //Speed (2026-12-10): the per pixel loop below made 2 RGBA objects per pixel and called
+                            //getPixel/setPixel per pixel. That was most of the image load time in every converted language.
+                            //RGBImageFilter output red depends only on input red, green only on green and blue only on blue,
+                            //so its exact integer results are taken once per channel value into 3 tables. The pixel bytes are
+                            //read and written in data.data with the same index and byte layout as ImageData getPixel/setPixel
+                            //(not the overloaded int[] getPixels/setPixels: some converted languages, e.g. Perl, cannot tell
+                            //them from the byte[] overloads). Filter results are 0-255 (the RGB constructor rejects others),
+                            //so the output is identical to the loop below, including the 0 high byte setPixel writes for depth 32.
+                            final int[] redTable = new int[256];
+                            final int[] greenTable = new int[256];
+                            final int[] blueTable = new int[256];
+                            org.eclipse.swt.graphics.RGBA filtered;
+                            for (int value = 0; value < 256; value++) {
+                                filtered = filter.filterRGB(0, 0, new RGBA(value, value, value, 255));
+                                redTable[value] = filtered.rgb.red;
+                                greenTable[value] = filtered.rgb.green;
+                                blueTable[value] = filtered.rgb.blue;
+                            }
+                            final byte[] bytes = data.data;
+                            final int width = data.width;
+                            int index;
+                            int red;
+                            int green;
+                            int blue;
+                            if(data.depth == 32) {
+                                for (int y = 0; y < data.height; y++) {
+                                    index = y * data.bytesPerLine;
+                                    for (int x = 0; x < width; x++) {
+                                        red = bytes[index] & 0xFF;
+                                        green = bytes[index + 1] & 0xFF;
+                                        blue = bytes[index + 2] & 0xFF;
+                                        bytes[index] = 0;
+                                        bytes[index + 1] = (byte) (redTable[red] & 0xFF);
+                                        bytes[index + 2] = (byte) (greenTable[green] & 0xFF);
+                                        bytes[index + 3] = (byte) (blueTable[blue] & 0xFF);
+                                        index += 4;
+                                    }
+                                }
+                            } else {
+                                for (int y = 0; y < data.height; y++) {
+                                    index = y * data.bytesPerLine;
+                                    for (int x = 0; x < width; x++) {
+                                        red = bytes[index] & 0xFF;
+                                        green = bytes[index + 1] & 0xFF;
+                                        blue = bytes[index + 2] & 0xFF;
+                                        bytes[index] = (byte) (redTable[red] & 0xFF);
+                                        bytes[index + 1] = (byte) (greenTable[green] & 0xFF);
+                                        bytes[index + 2] = (byte) (blueTable[blue] & 0xFF);
+                                        index += 3;
+                                    }
+                                }
+                            }
 			} else {
 				org.eclipse.swt.graphics.RGBA rgb;
 				int pixel;
@@ -959,6 +1014,10 @@ public class SwtDeviceComponent extends Canvas {
 			stringWidth = gc.stringWidth(str);
 			gc.dispose();
 		}
+	}
+
+	public static void syncExec(Runnable task) {
+		instance.getDisplay().syncExec(task);
 	}
 
 	public static Font getFont(String name, int size, int style, boolean antialiasing) {

@@ -175,6 +175,7 @@ public class SwtDisplayComponent implements DisplayComponent
                         //System.out.println(CREATE + this);
 						
 			final SwtGraphics gc = ((SwtDisplayGraphics) image.getGraphics()).g;
+                        gc.useExclusiveContext();
 			try {
                                 //TWB - SwtDeviceDisplay - this is where the paint processing is called
 				//deviceDisplay.paintDisplayable(gc, x, y, width, height);

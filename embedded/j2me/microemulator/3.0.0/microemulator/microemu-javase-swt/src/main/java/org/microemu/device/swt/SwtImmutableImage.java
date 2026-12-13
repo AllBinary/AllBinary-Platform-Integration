@@ -27,6 +27,7 @@ import javax.microedition.lcdui.PostLoadImageProcessor;
 import org.allbinary.graphics.displayable.CanvasStrings;
 
 import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.PaletteData;
 
 import org.microemu.app.ui.swt.SwtDeviceComponent;
 
@@ -113,6 +114,17 @@ public class SwtImmutableImage extends javax.microedition.lcdui.Image {
         this.platformImage.getRGB(argb, offset, scanlength, x, y, width, height, this);
     }
     
+    //A pixel of a direct palette as 0xRRGGBB, like PaletteData.getRGB without making an RGB
+    private int toRGB(final PaletteData palette, final int pixel) {
+        int red = pixel & palette.redMask;
+        red = (palette.redShift < 0) ? red >>> -palette.redShift : red << palette.redShift;
+        int green = pixel & palette.greenMask;
+        green = (palette.greenShift < 0) ? green >>> -palette.greenShift : green << palette.greenShift;
+        int blue = pixel & palette.blueMask;
+        blue = (palette.blueShift < 0) ? blue >>> -palette.blueShift : blue << palette.blueShift;
+        return ((red & 0xFF) << 16) | ((green & 0xFF) << 8) | (blue & 0xFF);
+    }
+
     public void getRGB2(final int[] argb, final int offset, final int scanlength, final int x, final int y, final int width, final int height) {
         if (width <= 0 || height <= 0) {
             return;
@@ -153,6 +165,14 @@ public class SwtImmutableImage extends javax.microedition.lcdui.Image {
         //TWB - This hack gets the alpha values
         if(this.depth == 24) {
             final int size = argb.length;
+            //getPixels gives the pixels in the order of the palette. On Windows a 24 bit image is BGR
+            //(redMask 0xFF) after SWT makes its DIB, so they are moved to the 0xRRGGBB of an ARGB int first.
+            final PaletteData palette = imageData.palette;
+            if (palette.isDirect && !(palette.redMask == 0xFF0000 && palette.greenMask == 0xFF00 && palette.blueMask == 0xFF)) {
+                for (int i = 0; i < size; i++) {
+                    argb[i] = this.toRGB(palette, argb[i]);
+                }
+            }
             for (int i = 0; i < size; i++) {
                 if ((alphas[i] & 0xFF) == 0) {
                     if(this.getName() == this.FONT_ATLAS) {

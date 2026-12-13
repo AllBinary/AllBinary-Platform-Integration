@@ -62,7 +62,7 @@ public class SwtSystemFont implements SwtFont {
 		this.initialized = false;
 	}
 
-	public void setAntialiasing(boolean antialiasing) {
+	public synchronized void setAntialiasing(boolean antialiasing) {
 		if (this.antialiasing != antialiasing) {
 			this.antialiasing = antialiasing;
 			this.initialized = false;
@@ -75,7 +75,22 @@ public class SwtSystemFont implements SwtFont {
 		return this.font;
 	}
 
-	private synchronized void checkInitialized() {
+	private final Runnable initializeFont = new Runnable() {
+		public void run() {
+			SwtSystemFont.this.initializeOnDisplayThread();
+		}
+	};
+
+	private void checkInitialized() {
+		synchronized (this) {
+			if (this.initialized) return;
+		}
+		// A paint callback can need this same font while a worker waits for SWT.
+		// Release the font monitor before handing initialization to the display.
+		SwtDeviceComponent.syncExec(this.initializeFont);
+	}
+
+	private synchronized void initializeOnDisplayThread() {
 		if (!this.initialized) {
 			int swtStyle = 0;
 			if (this.style.indexOf("plain") != -1) {

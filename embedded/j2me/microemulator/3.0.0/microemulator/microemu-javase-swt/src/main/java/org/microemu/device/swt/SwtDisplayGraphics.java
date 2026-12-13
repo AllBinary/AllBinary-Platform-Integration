@@ -81,7 +81,8 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
             Device device = DeviceFactory.getDevice();
             
                 final org.microemu.device.impl.Color backgroundColor = ((SwtDeviceDisplay) device.getDeviceDisplay()).getBackgroundColor();
-		g.setBackground(g.getColor(new RGBA(backgroundColor.getRed(), backgroundColor.getGreen(), backgroundColor.getBlue(), 255)));
+		final int backgroundArgb = 0xff000000 | (backgroundColor.getRed() << 16) | (backgroundColor.getGreen() << 8) | backgroundColor.getBlue();
+                g.setBackground(g.getColor(filteredColor(null, backgroundArgb)));
                 
 		SwtFont tmpFont = (SwtFont) ((SwtFontManager) device.getFontManager()).getFont(this.currentFont);
 		g.setFont(tmpFont.getFont());		
@@ -103,11 +104,34 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 	{
 		this.color = RGB;
 
-                //g.setForeground(g.getColor(new RGBA((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, 0)));
-                //g.setForeground(g.getColor(new RGBA((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, 255)));
-		this.g.setForeground(this.g.getColor(this.filter.filterRGB(0, 0, new RGBA((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, (color >> 24) & 0xff))));
-                //g.setForeground(g.getColor(filter.filterRGB(0, 0, new RGB((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff))));
-	}
+        this.g.setForeground(this.g.getColor(filteredColor(this.filter, RGB)));
+    }
+
+    // Only device-independent color values are shared across graphics contexts.
+    private static final int COLOR_BUCKETS = 256;
+    private static final int COLORS_PER_BUCKET = 4;
+    private static final int[] colorKeys = new int[COLOR_BUCKETS * COLORS_PER_BUCKET];
+    private static final ImageFilter[] colorFilters = new ImageFilter[COLOR_BUCKETS * COLORS_PER_BUCKET];
+    private static final RGBA[] colorValues = new RGBA[COLOR_BUCKETS * COLORS_PER_BUCKET];
+    private static final int[] nextColor = new int[COLOR_BUCKETS];
+
+    private static synchronized RGBA filteredColor(ImageFilter filter, int argb) {
+        final int bucket = (argb ^ (argb >>> 7) ^ (argb >>> 15) ^ (argb >>> 23)) & (COLOR_BUCKETS - 1);
+        final int first = bucket * COLORS_PER_BUCKET;
+        for (int i = first; i < first + COLORS_PER_BUCKET; i++) {
+            if (colorKeys[i] == argb && colorFilters[i] == filter && colorValues[i] != null) {
+                return colorValues[i];
+            }
+        }
+        final RGBA input = new RGBA((argb >>> 16) & 255, (argb >>> 8) & 255, argb & 255, argb >>> 24);
+        final RGBA result = filter == null ? input : filter.filterRGB(0, 0, input);
+        final int slot = first + nextColor[bucket];
+        nextColor[bucket] = (nextColor[bucket] + 1) % COLORS_PER_BUCKET;
+        colorKeys[slot] = argb;
+        colorFilters[slot] = filter;
+        colorValues[slot] = result;
+        return result;
+    }
 
 	
 	public javax.microedition.lcdui.Font getFont() 
@@ -305,19 +329,25 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 	
 	public void fillArc(int x, int y, int width, int height, int startAngle, int arcAngle) 
 	{
-        Color tmp = this.g.getBackground();
-        this.g.setBackground(this.g.getForeground());
-		this.g.fillArc(x, y, width, height, startAngle, arcAngle);
-        this.g.setBackground(tmp);
+        Color background = this.g.backgroundForFill();
+        this.g.setBackground(this.g.foregroundForFill());
+        try {
+            this.g.fillArc(x, y, width, height, startAngle, arcAngle);
+        } finally {
+            this.g.setBackground(background);
+        }
 	}
 
 	
 	public void fillRect(int x, int y, int width, int height) 
 	{
-		Color tmp = this.g.getBackground();
-		this.g.setBackground(this.g.getForeground());
-		this.g.fillRectangle(x, y, width, height);
-		this.g.setBackground(tmp);
+        Color background = this.g.backgroundForFill();
+        this.g.setBackground(this.g.foregroundForFill());
+        try {
+            this.g.fillRectangle(x, y, width, height);
+        } finally {
+            this.g.setBackground(background);
+        }
 	}
 
 	

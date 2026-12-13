@@ -494,7 +494,7 @@ public abstract class XmlRpc extends HandlerBase
         }
 
         // finalize character data, if appropriate
-        if (this.currentValue != null && this.readCdata)
+        if (this.currentValue != null && this.readCdata && !"methodName".equals(name))
         {
             this.currentValue.characterData(this.stringBuilder.toString());
             this.stringBuilder.delete(0, this.stringBuilder.length());

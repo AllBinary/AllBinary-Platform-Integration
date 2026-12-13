@@ -48,12 +48,47 @@ public class SwtGraphics
 	private int transX = 0;
 	private int transY = 0;
 	private HashMap colors;
+    private boolean ownsContext;
+    private Color background;
+    private Color foreground;
+
+    public static SwtGraphics forImage(Image image) {
+        SwtGraphics graphics = new SwtGraphics(new GC(image));
+        graphics.ownsContext = true;
+        return graphics;
+    }
+
+    /** Called when the owner has exclusive use of the native GC until disposal. */
+    public void useExclusiveContext() {
+        this.ownsContext = true;
+    }
+
+    public Color backgroundForFill() {
+        if (!this.ownsContext) {
+            return this.gc.getBackground();
+        }
+        if (this.background == null || this.background.isDisposed()) {
+            this.background = this.gc.getBackground();
+        }
+        return this.background;
+    }
+
+    public Color foregroundForFill() {
+        if (!this.ownsContext) {
+            return this.gc.getForeground();
+        }
+        if (this.foreground == null || this.foreground.isDisposed()) {
+            this.foreground = this.gc.getForeground();
+        }
+        return this.foreground;
+    }
 	
 
 	public SwtGraphics(Display display) 
 	{
 		this.display = display;
 		this.gc = new GC(display);
+        this.ownsContext = true;
 	}
 
 
@@ -161,12 +196,18 @@ public class SwtGraphics
 	public void setBackground(Color color) 
 	{
 		this.gc.setBackground(color);
+        if (this.ownsContext) {
+            this.background = color;
+        }
 	}
 
 
 	public void setForeground(Color color) 
 	{
 		this.gc.setForeground(color);
+        if (this.ownsContext) {
+            this.foreground = color;
+        }
                 this.gc.setAlpha(color.getAlpha());
 	}
 

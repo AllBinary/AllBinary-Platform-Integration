@@ -10,7 +10,7 @@ import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.PostLoadPlatformImage;
 import javax.microedition.lcdui.game.Sprite;
 
-import org.eclipse.swt.graphics.Transform;
+//import org.eclipse.swt.graphics.Transform;
 
 import org.microemu.app.BareMain;
 import org.microemu.app.ui.swt.SwtGraphics;
@@ -84,7 +84,8 @@ public class PostLoadSwtPlatformImage extends PostLoadPlatformImage {
 
         //java.awt.geom.AffineTransform t = new java.awt.geom.AffineTransform();
         //final Transform t = new Transform(BareMain.gc.getDevice());
-        final Transform t = new Transform(BareMain.shell.getDisplay());
+        //Transform was never applied to drawImage and never disposed (leaked one GDI+ matrix per drawRegion).
+        //final Transform t = new Transform(BareMain.shell.getDisplay());
 
         int dW = width, dH = height;
         switch (transform) {
@@ -92,48 +93,48 @@ public class PostLoadSwtPlatformImage extends PostLoadPlatformImage {
                 break;
             }
             case Sprite.TRANS_ROT90: {
-                t.translate((float) height, 0);
-                t.rotate((float) Math.PI / 2);
+                //t.translate((float) height, 0);
+                //t.rotate((float) Math.PI / 2);
                 dW = height;
                 dH = width;
                 break;
             }
             case Sprite.TRANS_ROT180: {
-                t.translate(width, height);
-                t.rotate((float) Math.PI);
+                //t.translate(width, height);
+                //t.rotate((float) Math.PI);
                 break;
             }
             case Sprite.TRANS_ROT270: {
-                t.translate(0, width);
-                t.rotate((float) Math.PI * 3 / 2);
+                //t.translate(0, width);
+                //t.rotate((float) Math.PI * 3 / 2);
                 dW = height;
                 dH = width;
                 break;
             }
             case Sprite.TRANS_MIRROR: {
-                t.translate(width, 0);
-                t.scale(-1, 1);
+                //t.translate(width, 0);
+                //t.scale(-1, 1);
                 break;
             }
             case Sprite.TRANS_MIRROR_ROT90: {
-                t.translate((float) height, 0);
-                t.rotate((float) Math.PI / 2);
-                t.translate((float) width, 0);
-                t.scale(-1, 1);
+                //t.translate((float) height, 0);
+                //t.rotate((float) Math.PI / 2);
+                //t.translate((float) width, 0);
+                //t.scale(-1, 1);
                 dW = height;
                 dH = width;
                 break;
             }
             case Sprite.TRANS_MIRROR_ROT180: {
-                t.translate(width, 0);
-                t.scale(-1, 1);
-                t.translate(width, height);
-                t.rotate((float) Math.PI);
+                //t.translate(width, 0);
+                //t.scale(-1, 1);
+                //t.translate(width, height);
+                //t.rotate((float) Math.PI);
                 break;
             }
             case Sprite.TRANS_MIRROR_ROT270: {
-                t.rotate((float) Math.PI * 3 / 2);
-                t.scale(-1, 1);
+                //t.rotate((float) Math.PI * 3 / 2);
+                //t.scale(-1, 1);
                 dW = height;
                 dH = width;
                 break;

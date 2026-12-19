@@ -26,7 +26,7 @@
  */
 package org.microemu.device.impl;
 
-import java.lang.reflect.Field;
+//import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -95,14 +95,14 @@ public final class ButtonName {
 
 	public static ButtonName getButtonName(String functionName) {
 		String name = functionName.toUpperCase();
-		try {
-			Field field = ButtonName.class.getField(name);
-			if (field.getType() == ButtonName.class) {
-				return (ButtonName) field.get(null);
-			}
-		} catch (NoSuchFieldException e) {
-		} catch (IllegalAccessException e) {
-		}
+//		try {
+//			Field field = ButtonName.class.getField(name);
+//			if (field.getType() == ButtonName.class) {
+//				return (ButtonName) field.get(null);
+//			}
+//		} catch (NoSuchFieldException e) {
+//		} catch (IllegalAccessException e) {
+//		}                
 		ButtonName btn = (ButtonName) altNames.get(name);
 		if (btn == null) {
 			// User defined button
@@ -115,19 +115,47 @@ public final class ButtonName {
 
 	static {
 		// Name all the Buttons by filed name
-		Field[] fields = ButtonName.class.getDeclaredFields();
-		for (int i = 0; i < fields.length; i++) {
-			if (fields[i].getType() == ButtonName.class) {
-				try {
-					((ButtonName) fields[i].get(null)).name = fields[i].getName();
-				} catch (IllegalAccessException e) {
+//		Field[] fields = ButtonName.class.getDeclaredFields();
+//		for (int i = 0; i < fields.length; i++) {
+//			if (fields[i].getType() == ButtonName.class) {
+//				try {
+//					((ButtonName) fields[i].get(null)).name = fields[i].getName();
+//				} catch (IllegalAccessException e) {
+//
+//				}
+//			}
+//		}
 
-				}
-			}
-		}
-	}
+                register("SOFT1", SOFT1);
+                register("SOFT2", SOFT2);
+                register("SOFT3", SOFT3);
+                register("SELECT", SELECT);
+                register("UP", UP);
+                register("DOWN", DOWN);
+                register("LEFT", LEFT);
+                register("RIGHT", RIGHT);
+                register("BACK_SPACE", BACK_SPACE);
+                register("DELETE", DELETE);
+                register("KEY_NUM0", KEY_NUM0);
+                register("KEY_NUM1", KEY_NUM1);
+                register("KEY_NUM2", KEY_NUM2);
+                register("KEY_NUM3", KEY_NUM3);
+                register("KEY_NUM4", KEY_NUM4);
+                register("KEY_NUM5", KEY_NUM5);
+                register("KEY_NUM6", KEY_NUM6);
+                register("KEY_NUM7", KEY_NUM7);
+                register("KEY_NUM8", KEY_NUM8);
+                register("KEY_NUM9", KEY_NUM9);
+                register("KEY_STAR", KEY_STAR);
+                register("KEY_POUND", KEY_POUND);
+        }
 
-	private ButtonName() {
+        private static void register(String key, ButtonName button) {
+                button.name = key;
+                altNames.put(key, button);
+        }
+
+        private ButtonName() {
 
 	}
 

@@ -391,6 +391,11 @@ public class SwingDeviceComponent extends JPanel implements KeyListener, InputMe
 		}
 
                 final int keyCode1 = ev.getKeyCode();
+                // Toggle on release so key repeat cannot switch modes repeatedly.
+                if (keyCode1 == KeyEvent.VK_F11) {
+                    ev.consume();
+                    return;
+                }
                 //System.out.println(new StringBuilder().append("TWB keyPressed - KeyCode: ").append(Integer.toHexString((int) keyCode1)).append(" modifier: ").append(ev.getModifiers()).toString());
                 //System.out.println("KeyCode1: " + KeyEvent.VK_ENTER + " modifier1: " + KeyEvent.VK_ALT);
                 //System.out.println("KeyCode: " + KeyEvent.VK_ENTER + " modifier: " + (ev.getModifiers() & KeyEvent.ALT_MASK));
@@ -486,6 +491,14 @@ public class SwingDeviceComponent extends JPanel implements KeyListener, InputMe
 		}
 
                 final int keyCode1 = ev.getKeyCode();
+                if (keyCode1 == KeyEvent.VK_F11) {
+                    ev.consume();
+                    final DisplayAccess access = MIDletBridge.getMIDletAccess().getDisplayAccess();
+                    if (access != null && access.getCurrent() != null) {
+                        access.commandAction(new Command("Toggle FullScreen", Command.SCREEN, 1), access.getCurrent());
+                    }
+                    return;
+                }
 		switch (keyCode1) {
 		case KeyEvent.VK_ALT:
 		case KeyEvent.VK_CONTROL:

@@ -49,6 +49,11 @@ public class SwtFontManager implements FontManagerImpl {
 
 	private Hashtable fonts = new Hashtable();
 
+	//AllBinary: the fonts already looked up in fonts by their key (face, style and size bits, all below 128), so getFont
+	//needs no Integer for each call. Used while holding the lock of fonts.
+	private static final int FONT_ARRAY_SIZE = 128;
+	private final org.microemu.device.impl.Font[] fontArray = new org.microemu.device.impl.Font[FONT_ARRAY_SIZE];
+
 	private boolean antialiasing;
 
 	public org.microemu.device.impl.Font getFont(Font meFont) {
@@ -57,8 +62,18 @@ public class SwtFontManager implements FontManagerImpl {
     	key |= meFont.getStyle();
     	key |= meFont.getSize();
     	
-    	org.microemu.device.impl.Font result = (org.microemu.device.impl.Font) this.fonts.get(new Integer(key));
-	    
+    	org.microemu.device.impl.Font result = null;
+    	if (key >= 0 && key < FONT_ARRAY_SIZE) {
+    		synchronized (this.fonts) {
+    			result = this.fontArray[key];
+    		}
+    		if (result != null) {
+    			return result;
+    		}
+    	}
+
+    	result = (org.microemu.device.impl.Font) this.fonts.get(new Integer(key));
+
 	    if (result == null) {
 	    	String name = null;
 	    	if (meFont.getFace() == Font.FACE_SYSTEM) {
@@ -102,12 +117,26 @@ public class SwtFontManager implements FontManagerImpl {
                 //System.out.println("J2SEFontManager put - font");                
 	    	this.fonts.put(new Integer(key), result);
 	    }
-	    
+
+	    if (key >= 0 && key < FONT_ARRAY_SIZE) {
+	    	synchronized (this.fonts) {
+	    		//Only the font that is still in fonts, init or setFont can have changed it
+	    		if (this.fonts.get(new Integer(key)) == result) {
+	    			this.fontArray[key] = result;
+	    		}
+	    	}
+	    }
+
 	    return result;
 	}
-	
+
 	public void init() {
-		this.fonts.clear();
+		synchronized (this.fonts) {
+			this.fonts.clear();
+			for (int index = 0; index < FONT_ARRAY_SIZE; index++) {
+				this.fontArray[index] = null;
+			}
+		}
 	}
 
 	public int charWidth(Font f, char ch) {
@@ -178,7 +207,10 @@ public class SwtFontManager implements FontManagerImpl {
 			key |= Font.SIZE_LARGE;
 		}
 		
-		this.fonts.put(new Integer(key), font);
+		synchronized (this.fonts) {
+			this.fonts.put(new Integer(key), font);
+			this.fontArray[key] = null;
+		}
 	}
 
 	public org.microemu.device.impl.Font createSystemFont(String defName, String defStyle, int defSize, boolean antialiasing) {

@@ -22,7 +22,9 @@ class RunnableLock {
 	Runnable runnable;
 	Thread thread;
 	Throwable throwable;
-	
+	//AllBinary: true for asyncExec locks, which no thread waits on, so Synchronizer reuses them after they run
+	boolean reusable;
+
 RunnableLock (Runnable runnable) {
 	this.runnable = runnable;
 }

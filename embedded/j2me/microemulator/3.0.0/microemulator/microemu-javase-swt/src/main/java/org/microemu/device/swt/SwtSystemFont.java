@@ -47,13 +47,11 @@ public class SwtSystemFont implements SwtFont {
 	
 	private Font font;
 
-	public SwtSystemFont(String name, String style, int size, boolean antialiasing) {
+	public SwtSystemFont(final String name, final String style, final int size, final boolean antialiasing) {
 		this.name = name;
 		this.style = style.toLowerCase();
-                if(size < 6) {
-                    throw new RuntimeException();
-                }
-		this.size = size - 6;
+                // Small text scales can fall below the MIDP to SWT size offset.
+                this.size = Math.max(1, size - 6);
                 this.halfSize = this.size >> 1;
                 this.extraWidth = SWTJOGLProcessor.getInstance().isJOGL() ? 1.5f : 1.0f;
                 this.extraHeight = SWTJOGLProcessor.getInstance().isJOGL() ? 1.5f : 1.0f;

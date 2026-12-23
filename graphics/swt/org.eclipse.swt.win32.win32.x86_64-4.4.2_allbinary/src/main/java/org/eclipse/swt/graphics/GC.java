@@ -101,6 +101,17 @@ public final class GC extends Resource {
 	Drawable drawable;
 	GCData data;
 
+	//AllBinary: scratch objects for the drawing calls of this GC, made on first use. A GC is used by one thread at a
+	//time, the methods fill every field they read before each use and nothing keeps them after the call, so they are
+	//not made for every call.
+	private BITMAP drawBitmapStructure;
+	private BITMAP alphaDibStructure;
+	private BLENDFUNCTION blendFunction;
+	private byte[] alphaPixelData;
+	private long /*int*/[] fontHandleArray;
+	private PointF offsetPoint;
+	private LOGBRUSH penBrush;
+
 	static final int FOREGROUND = 1 << 0;
 	static final int BACKGROUND = 1 << 1;
 	static final int FONT = 1 << 2;
@@ -330,7 +341,9 @@ void checkGC(int mask) {
 		if ((state & FONT) != 0) {
 			Font font = data.font;
 			OS.SelectObject(this.handle, font.handle);
-			long /*int*/[] hFont = new long /*int*/[1];
+			if (this.fontHandleArray == null) this.fontHandleArray = new long /*int*/[1];
+			long /*int*/[] hFont = this.fontHandleArray;
+			hFont[0] = 0;
 			long /*int*/ gdipFont = createGdipFont(this.handle, font.handle, gdipGraphics, device.fontCollection, null, hFont);
 			if (hFont[0] != 0) OS.SelectObject(this.handle, hFont[0]);
 			if (data.hGDIFont != 0) OS.DeleteObject(data.hGDIFont);
@@ -341,7 +354,8 @@ void checkGC(int mask) {
 		if ((state & DRAW_OFFSET) != 0) {
 			data.gdipXOffset = data.gdipYOffset = 0;
 			long /*int*/ matrix = Gdip.Matrix_new(1, 0, 0, 1, 0, 0);
-			PointF point = new PointF();
+			if (this.offsetPoint == null) this.offsetPoint = new PointF();
+			PointF point = this.offsetPoint;
 			point.X = point.Y = 1;
 			Gdip.Graphics_GetTransform(gdipGraphics, matrix);
 			Gdip.Matrix_TransformVectors(matrix, point, 1);
@@ -408,9 +422,11 @@ void checkGC(int mask) {
 		if (OS.IsWinCE || (width == 0 && lineStyle != OS.PS_USERSTYLE) || style == 0) {
 			newPen = OS.CreatePen(style & OS.PS_STYLE_MASK, width, color);
 		} else {
-			LOGBRUSH logBrush = new LOGBRUSH();
+			if (this.penBrush == null) this.penBrush = new LOGBRUSH();
+			LOGBRUSH logBrush = this.penBrush;
 			logBrush.lbStyle = OS.BS_SOLID;
 			logBrush.lbColor = color;
+			logBrush.lbHatch = 0;
 			/* Feature in Windows. PS_GEOMETRIC pens cannot have zero width. */
 			newPen = OS.ExtCreatePen (style | OS.PS_GEOMETRIC, Math.max(1, width), logBrush, dashes != null ? dashes.length : 0, dashes);
 		}
@@ -1175,7 +1191,8 @@ void drawIcon(Image srcImage, int srcX, int srcY, int srcWidth, int srcHeight, i
 }
 
 void drawBitmap(Image srcImage, int srcX, int srcY, int srcWidth, int srcHeight, int destX, int destY, int destWidth, int destHeight, boolean simple) {
-	BITMAP bm = new BITMAP();
+	if (this.drawBitmapStructure == null) this.drawBitmapStructure = new BITMAP();
+	BITMAP bm = this.drawBitmapStructure;
 	OS.GetObject(srcImage.handle, BITMAP.sizeof, bm);
 	int imgWidth = bm.bmWidth;
 	int imgHeight = bm.bmHeight;
@@ -1241,8 +1258,12 @@ void drawBitmapAlpha(Image srcImage, int srcX, int srcY, int srcWidth, int srcHe
 		}
 	}
 	if (alphaBlendSupport) {
-		BLENDFUNCTION blend = new BLENDFUNCTION();
+		if (this.blendFunction == null) this.blendFunction = new BLENDFUNCTION();
+		BLENDFUNCTION blend = this.blendFunction;
 		blend.BlendOp = OS.AC_SRC_OVER;
+		blend.BlendFlags = 0;
+		blend.SourceConstantAlpha = 0;
+		blend.AlphaFormat = 0;
 		long /*int*/ srcHdc = OS.CreateCompatibleDC(handle);
 		long /*int*/ oldSrcBitmap = OS.SelectObject(srcHdc, srcImage.handle);
 		if (srcImage.alpha != -1) {
@@ -1253,11 +1274,15 @@ void drawBitmapAlpha(Image srcImage, int srcX, int srcY, int srcWidth, int srcHe
 			if (memDib == 0) SWT.error(SWT.ERROR_NO_HANDLES);
 			long /*int*/ memHdc = OS.CreateCompatibleDC(handle);
 			long /*int*/ oldMemBitmap = OS.SelectObject(memHdc, memDib);
-			BITMAP dibBM = new BITMAP();
+			if (this.alphaDibStructure == null) this.alphaDibStructure = new BITMAP();
+			BITMAP dibBM = this.alphaDibStructure;
 			OS.GetObject(memDib, BITMAP.sizeof, dibBM);
 			OS.BitBlt(memHdc, 0, 0, srcWidth, srcHeight, srcHdc, srcX, srcY, OS.SRCCOPY);
-			byte[] srcData = new byte[dibBM.bmWidthBytes * dibBM.bmHeight];
-			OS.MoveMemory(srcData, dibBM.bmBits, srcData.length);
+			//AllBinary: one pixel buffer per GC, grown when needed; only srcDataLength bytes are used
+			final int srcDataLength = dibBM.bmWidthBytes * dibBM.bmHeight;
+			if (this.alphaPixelData == null || this.alphaPixelData.length < srcDataLength) this.alphaPixelData = new byte[srcDataLength];
+			byte[] srcData = this.alphaPixelData;
+			OS.MoveMemory(srcData, dibBM.bmBits, srcDataLength);
 			final int apinc = imgWidth - srcWidth;
 			int ap = srcY * imgWidth + srcX, sp = 0;
 			byte[] alphaData = srcImage.alphaData;
@@ -1278,7 +1303,7 @@ void drawBitmapAlpha(Image srcImage, int srcX, int srcY, int srcWidth, int srcHe
 				}
 				ap += apinc;
 			}
-			OS.MoveMemory(dibBM.bmBits, srcData, srcData.length);
+			OS.MoveMemory(dibBM.bmBits, srcData, srcDataLength);
 			blend.SourceConstantAlpha = (byte)0xff;
 			blend.AlphaFormat = OS.AC_SRC_ALPHA;
 			OS.AlphaBlend(handle, destX, destY, destWidth, destHeight, memHdc, 0, 0, srcWidth, srcHeight, blend);
@@ -5114,6 +5139,21 @@ public String toString () {
  */
 public static GC win32_new(Drawable drawable, GCData data) {
 	GC gc = new GC();
+	long /*int*/ hDC = drawable.internal_new_GC(data);
+	gc.device = data.device;
+	gc.init(drawable, data, hDC);
+	return gc;
+}
+
+/**
+ * AllBinary: same as win32_new(Drawable, GCData) but initializes the given disposed GC again instead of making a new one.
+ * Used by Composite.WM_PAINT so a control reuses one paint GC (paint listeners must not keep the GC after the event).
+ * A GC that is not disposed is left alone and a new GC is returned.
+ *
+ * @noreference This method is not intended to be referenced by clients.
+ */
+public static GC win32_new(GC gc, Drawable drawable, GCData data) {
+	if (gc.handle != 0) return GC.win32_new(drawable, data);
 	long /*int*/ hDC = drawable.internal_new_GC(data);
 	gc.device = data.device;
 	gc.init(drawable, data, hDC);

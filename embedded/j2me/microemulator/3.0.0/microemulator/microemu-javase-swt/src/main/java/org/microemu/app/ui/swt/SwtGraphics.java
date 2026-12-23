@@ -24,8 +24,6 @@
 
 package org.microemu.app.ui.swt;
 
-import java.util.HashMap;
-import java.util.Iterator;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
@@ -47,7 +45,6 @@ public class SwtGraphics
 	private GC gc;
 	private int transX = 0;
 	private int transY = 0;
-	private HashMap colors;
     private boolean ownsContext;
     private Color background;
     private Color foreground;
@@ -102,17 +99,77 @@ public class SwtGraphics
 	public void dispose()
 	{
 		this.gc.dispose();
-		
-		if (this.colors != null) {
-			for (Iterator it = this.colors.values().iterator(); it.hasNext(); ) {
-				((Color) it.next()).dispose();
+		this.disposeColors();
+	}
+
+	//AllBinary: the Colors made by getColor, kept until dispose. The table has room for two times colorCount or more
+	//and is searched with the ARGB value, so a color that is already there needs no key object.
+	private static final int COLOR_LIMIT = 256;
+	private int[] colorKeyArray;
+	private Color[] colorArray;
+	private int colorCount;
+
+	private void disposeColors()
+	{
+		if (this.colorArray != null) {
+			final int size = this.colorArray.length;
+			for (int index = 0; index < size; index++) {
+				if (this.colorArray[index] != null) {
+					this.colorArray[index].dispose();
+				}
 			}
+			this.colorArray = null;
+			this.colorKeyArray = null;
+			this.colorCount = 0;
+		}
+	}
+
+	//The index of the color or of the free place for it
+	private int getColorIndex(final int key)
+	{
+		final int mask = this.colorArray.length - 1;
+		int index = (key ^ (key >>> 7) ^ (key >>> 15) ^ (key >>> 23)) & mask;
+		while (this.colorArray[index] != null && this.colorKeyArray[index] != key) {
+			index = (index + 1) & mask;
+		}
+		return index;
+	}
+
+	private void growColors()
+	{
+		final int[] oldColorKeyArray = this.colorKeyArray;
+		final Color[] oldColorArray = this.colorArray;
+		final int size = oldColorArray.length;
+		this.colorKeyArray = new int[size * 2];
+		this.colorArray = new Color[size * 2];
+		for (int index = 0; index < size; index++) {
+			if (oldColorArray[index] != null) {
+				final int newIndex = this.getColorIndex(oldColorKeyArray[index]);
+				this.colorKeyArray[newIndex] = oldColorKeyArray[index];
+				this.colorArray[newIndex] = oldColorArray[index];
+			}
+		}
+	}
+
+	//AllBinary: for the graphics of a frame image, which SwtDisplayComponent keeps. Puts this object in the state of a new
+	//one after the image's GC was reset. Only the Colors stay, unless there are too many of them.
+	void resetState()
+	{
+		this.transX = 0;
+		this.transY = 0;
+		this.background = null;
+		this.foreground = null;
+		this.clippingSet = false;
+		this.transformSet = false;
+		if (this.colorCount > COLOR_LIMIT) {
+			this.disposeColors();
 		}
 	}
 
 
         public void setTransform(final Transform transform) {
             this.gc.setTransform(transform);
+            this.transformSet = true;
             this.gc.setAntialias(SWT.ON);
             this.gc.setInterpolation(SWT.HIGH);
         }
@@ -155,14 +212,24 @@ public class SwtGraphics
         //TWB - Required SWT 4.5
 	public Color getColor(final RGBA rgb)
 	{
-		if (this.colors == null) {
-			this.colors = new HashMap();
+		final int key = (rgb.alpha << 24) | (rgb.rgb.red << 16) | (rgb.rgb.green << 8) | rgb.rgb.blue;
+
+		if (this.colorArray == null) {
+			this.colorKeyArray = new int[16];
+			this.colorArray = new Color[16];
 		}
 		
-		Color result = (Color) this.colors.get(rgb);
+		int index = this.getColorIndex(key);
+		Color result = this.colorArray[index];
 		if (result == null) {
 			result = new Color(this.display, rgb);
-			this.colors.put(rgb, result);
+			this.colorCount++;
+			if (this.colorCount * 2 > this.colorArray.length) {
+				this.growColors();
+				index = this.getColorIndex(key);
+			}
+			this.colorKeyArray[index] = key;
+			this.colorArray[index] = result;
 		}
 		
 		return result;
@@ -212,15 +279,85 @@ public class SwtGraphics
 	}
 
 
+	//AllBinary: the size of the image drawn on, set when it is known
+	private int imageWidth;
+	private int imageHeight;
+	private boolean transformSet;
+	private Rectangle visibleClipping;
+
+	void setImageSize(int width, int height)
+	{
+		this.imageWidth = width;
+		this.imageHeight = height;
+	}
+
+	//AllBinary: when the clipping and the image size are known the part of the clipping inside the image, which is what
+	//the GC returns, is kept in one Rectangle until it changes. Callers only read it.
 	public Rectangle getClipping() 
 	{
+		if (this.imageWidth > 0 && this.clippingSet && !this.transformSet && this.clippingWidth > 0 && this.clippingHeight > 0) {
+			final int left = Math.max(this.clippingX, 0);
+			final int top = Math.max(this.clippingY, 0);
+			final int width = Math.min(this.clippingX + this.clippingWidth, this.imageWidth) - left;
+			final int height = Math.min(this.clippingY + this.clippingHeight, this.imageHeight) - top;
+			if (width > 0 && height > 0) {
+				final Rectangle rect = this.visibleClipping;
+				if (rect == null || rect.x != left || rect.y != top || rect.width != width || rect.height != height) {
+					this.visibleClipping = new Rectangle(left, top, width, height);
+				}
+				return this.visibleClipping;
+			}
+		}
 		return this.gc.getClipping();
 	}
 
 
-	public void setClipping(int x, int y, int width, int height) 
+	public void setClipping(int x, int y, int width, int height)
 	{
 		this.gc.setClipping(x + this.transX, y + this.transY, width, height);
+		this.setClippingSet(x + this.transX, y + this.transY, width, height);
+	}
+
+	//AllBinary: the clipping set through this object is also kept as ints (GC coordinates, like getClipping()) so a
+	//caller can save and restore it without a getClipping() Rectangle. Unknown until a clipping is set here.
+	private boolean clippingSet;
+	private int clippingX;
+	private int clippingY;
+	private int clippingWidth;
+	private int clippingHeight;
+
+	private void setClippingSet(int x, int y, int width, int height)
+	{
+		this.clippingSet = true;
+		this.clippingX = x;
+		this.clippingY = y;
+		this.clippingWidth = width;
+		this.clippingHeight = height;
+	}
+
+	public boolean isClippingSet()
+	{
+		return this.clippingSet;
+	}
+
+	public int getClippingX()
+	{
+		return this.clippingX;
+	}
+
+	public int getClippingY()
+	{
+		return this.clippingY;
+	}
+
+	public int getClippingWidth()
+	{
+		return this.clippingWidth;
+	}
+
+	public int getClippingHeight()
+	{
+		return this.clippingHeight;
 	}
 
 
@@ -290,8 +427,9 @@ public class SwtGraphics
 
 	public void setClipping(Rectangle rect) 
 	{
-		Rectangle tmp = new Rectangle(rect.x + this.transX, rect.y + this.transY, rect.width, rect.height);
-		this.gc.setClipping(tmp);
+		//AllBinary: same clipping as setClipping(new Rectangle(...)) without making a Rectangle
+		this.gc.setClipping(rect.x + this.transX, rect.y + this.transY, rect.width, rect.height);
+		this.setClippingSet(rect.x + this.transX, rect.y + this.transY, rect.width, rect.height);
 	}
 	
 	

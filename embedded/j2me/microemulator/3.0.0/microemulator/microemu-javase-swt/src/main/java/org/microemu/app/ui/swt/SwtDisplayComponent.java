@@ -56,6 +56,7 @@ public class SwtDisplayComponent implements DisplayComponent {
         this.display = deviceCanvas.getDisplay();
         deviceCanvas.addDisposeListener(new DisposeListener() {
             public void widgetDisposed(DisposeEvent event) {
+                disposeFrameImagesNotInUse();
                 replaceFrame(null, null);
             }
         });
@@ -82,17 +83,101 @@ public class SwtDisplayComponent implements DisplayComponent {
         if (previous != null) previous.image.dispose();
     }
 
+    //AllBinary: two frame images are reused and made again only when the size changes. A frame is drawn into the
+    //image that is not shown and then published on the UI thread, so paint never reads the image being drawn.
+    //A repaintRequest made while another thread is drawing a frame uses its own image like before.
+    private final Object frameLock = new Object();
+    private boolean frameInProgress;
+    private final SwtMutableImage[] frameImageArray = new SwtMutableImage[2];
+    //The graphics of each frame image, kept as long as the image and reset for every frame
+    private final SwtDisplayGraphics[] frameGraphicsArray = new SwtDisplayGraphics[2];
+    private final int[] frameWidthArray = new int[2];
+    private final int[] frameHeightArray = new int[2];
+    private int frameIndex;
+    //A frame image replaced after a size change, disposed on the UI thread when the next frame is published
+    private SwtMutableImage retiredImage;
+    private SwtDisplayGraphics retiredGraphics;
+    private int displayWidth;
+    private int displayHeight;
+    private final PublishFrameRunnable publishFrameRunnable = new PublishFrameRunnable();
+
+    private class PublishFrameRunnable extends ARunnable {
+        private SwtMutableImage image;
+        private Displayable current;
+        private int width;
+        private int height;
+
+        public void run() {
+            final SwtMutableImage image = this.image;
+            final Displayable current = this.current;
+            this.image = null;
+            this.current = null;
+            final SwtMutableImage retired = retiredImage;
+            retiredImage = null;
+            if (retired != null) {
+                retiredGraphics.g.dispose();
+                retiredGraphics = null;
+                retired.image.dispose();
+            }
+            if (deviceCanvas.isDisposed()) {
+                disposeFrameImages();
+                return;
+            }
+            publishFrame(image, current, this.width, this.height);
+            deviceCanvas.redraw();
+        }
+    }
+
+    //The canvas is disposed: when a frame is being drawn its PublishFrameRunnable disposes the frame images
+    private void disposeFrameImagesNotInUse() {
+        synchronized (this.frameLock) {
+            if (!this.frameInProgress) this.disposeFrameImages();
+        }
+    }
+
+    //Called on the UI thread when the canvas is disposed and no frame is being drawn
+    private void disposeFrameImages() {
+        for (int index = 0; index < 2; index++) {
+            final SwtMutableImage image = this.frameImageArray[index];
+            if (image != null) {
+                this.frameGraphicsArray[index].g.dispose();
+                this.frameGraphicsArray[index] = null;
+                image.image.dispose();
+                this.frameImageArray[index] = null;
+            }
+        }
+    }
+
+    private boolean isFrameImage(SwtMutableImage image) {
+        return image == this.frameImageArray[0] || image == this.frameImageArray[1];
+    }
+
+    private void publishFrame(SwtMutableImage next, Displayable current, int width, int height) {
+        final SwtMutableImage previous = this.displayImage;
+        this.renderedDisplayable = current;
+        this.displayWidth = width;
+        this.displayHeight = height;
+        this.displayImage = next;
+        if (previous != null && previous != next && !this.isFrameImage(previous)) previous.image.dispose();
+    }
+
     public void paint(SwtGraphics gc) {
+        this.paintFrame(gc);
+    }
+
+    //AllBinary: returns true when only the published frame image was drawn, so the graphics state of gc is unchanged
+    //and the caller may keep gc for the next paint. False when the displayable painted itself onto gc.
+    public boolean paintFrame(SwtGraphics gc) {
         final Device device = DeviceFactory.getDevice();
-        if (device == null) return;
+        if (device == null) return true;
         final SwtDeviceDisplay screen = (SwtDeviceDisplay) device.getDeviceDisplay();
         final DisplayInfoSingleton info = DisplayInfoSingleton.getInstance();
         final int width = info.getLastWidth();
         final int height = info.getLastHeight();
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) return true;
 
         final SwtMutableImage frame = this.displayImage;
-        if (frame != null && frame.getWidth() == width && frame.getHeight() == height) {
+        if (frame != null && this.displayWidth == width && this.displayHeight == height) {
             final MIDletAccess midlet = MIDletBridge.getMIDletAccess();
             final DisplayAccess access = midlet == null ? null : midlet.getDisplayAccess();
             if (access != null && access.getCurrent() == this.renderedDisplayable) {
@@ -103,12 +188,13 @@ public class SwtDisplayComponent implements DisplayComponent {
                 } else if (fullWidth > 0 && fullHeight > 0) {
                     gc.drawImage(frame.image, 0, 0, width, height, 0, 0, fullWidth, fullHeight);
                 }
-                return;
+                return true;
             }
         }
         // First exposure, resize or a display change can precede the next frame.
         screen.paintDisplayable(gc, 0, 0, width, height);
         if (!screen.isFullScreenMode()) screen.paintControls(gc);
+        return false;
     }
 
     public void repaintRequest(int x, int y, int width, int height) {
@@ -123,6 +209,23 @@ public class SwtDisplayComponent implements DisplayComponent {
         final int w = info.getLastWidth();
         final int h = info.getLastHeight();
         if (w <= 0 || h <= 0) return;
+
+        final boolean reuseFrameImage;
+        synchronized (this.frameLock) {
+            reuseFrameImage = !this.frameInProgress;
+            if (reuseFrameImage) this.frameInProgress = true;
+        }
+        if (reuseFrameImage) {
+            try {
+                this.repaintFrameImage(screen, current, x, y, w, h);
+            } finally {
+                synchronized (this.frameLock) {
+                    this.frameInProgress = false;
+                }
+            }
+            return;
+        }
+
         final SwtMutableImage image = new SwtMutableImage(w, h);
         final SwtGraphics gc = ((SwtDisplayGraphics) image.getGraphics()).g;
         gc.useExclusiveContext();
@@ -142,9 +245,56 @@ public class SwtDisplayComponent implements DisplayComponent {
                     image.image.dispose();
                     return;
                 }
-                replaceFrame(image, current);
+                publishFrame(image, current, w, h);
                 deviceCanvas.redraw();
             }
         });
+    }
+
+    private void repaintFrameImage(final SwtDeviceDisplay screen, final Displayable current, final int x, final int y, final int w, final int h) {
+        final int index = this.frameIndex;
+        SwtMutableImage image = this.frameImageArray[index];
+        SwtDisplayGraphics displayGraphics = this.frameGraphicsArray[index];
+        if (image == null || this.frameWidthArray[index] != w || this.frameHeightArray[index] != h) {
+            if (image != null) {
+                this.retiredImage = image;
+                this.retiredGraphics = displayGraphics;
+                this.frameImageArray[index] = null;
+            }
+            image = new SwtMutableImage(w, h);
+            image.renewGc(w, h);
+            displayGraphics = (SwtDisplayGraphics) image.getGraphics();
+            displayGraphics.g.useExclusiveContext();
+            displayGraphics.g.setImageSize(w, h);
+            this.frameImageArray[index] = image;
+            this.frameGraphicsArray[index] = displayGraphics;
+            this.frameWidthArray[index] = w;
+            this.frameHeightArray[index] = h;
+        } else {
+            //Same as a new image and its getGraphics(): the GC like a new one, the image filled white, and nothing
+            //(translate, clip, color, font) left from the frame before
+            image.renewGc(w, h);
+            displayGraphics.g.resetState();
+            displayGraphics.reset(displayGraphics.g, image);
+            displayGraphics.setClip(0, 0, w, h);
+        }
+
+        final SwtGraphics gc = displayGraphics.g;
+        try {
+            screen.paintDisplayable(gc, x, y, w, h);
+            if (!screen.isFullScreenMode()) screen.paintControls(gc);
+        } catch (Exception e) {
+            final CommonStrings strings = CommonStrings.getInstance();
+            PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);
+        }
+
+        final PublishFrameRunnable publishFrameRunnable = this.publishFrameRunnable;
+        publishFrameRunnable.image = image;
+        publishFrameRunnable.current = current;
+        publishFrameRunnable.width = w;
+        publishFrameRunnable.height = h;
+        this.display.syncExec(publishFrameRunnable);
+        //Only after the image is shown is the other image free to draw into
+        this.frameIndex = 1 - index;
     }
 }

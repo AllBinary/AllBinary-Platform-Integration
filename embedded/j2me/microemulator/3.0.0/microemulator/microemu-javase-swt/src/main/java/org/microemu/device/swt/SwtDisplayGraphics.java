@@ -74,6 +74,27 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 		}                            
 	}
 
+        //AllBinary: puts this object in the state of new SwtDisplayGraphics(a_g, a_image) so SwtDeviceDisplay can reuse it
+        public void reset(final SwtGraphics a_g, final MutableImage a_image) {
+            this.image = a_image;
+            this.color = 0;
+            this.currentFont = javax.microedition.lcdui.Font.getDefaultFont();
+            super.translate(-this.getTranslateX(), -this.getTranslateY());
+
+            this.initG(a_g);
+
+            Device device = DeviceFactory.getDevice();
+            if (device.getDeviceDisplay().isColor()) {
+                this.filter = RGBImageFilter.getInstance();
+            } else {
+                if (device.getDeviceDisplay().numColors() == 2) {
+                    this.filter = BWImageFilter.getInstance();
+                } else {
+                    this.filter = GrayImageFilter.getInstance();
+                }
+            }
+        }
+
         public void initG(final SwtGraphics g) {
 		
             this.g = g;

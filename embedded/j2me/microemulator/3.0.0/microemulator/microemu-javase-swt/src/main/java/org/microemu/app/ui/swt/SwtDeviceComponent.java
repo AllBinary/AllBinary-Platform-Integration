@@ -45,7 +45,6 @@ import org.eclipse.swt.events.MouseAdapter;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.MouseMoveListener;
 import org.eclipse.swt.events.PaintEvent;
-import org.eclipse.swt.events.PaintListener;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontMetrics;
@@ -438,11 +437,9 @@ public class SwtDeviceComponent extends Canvas {
 		addKeyListener(keyListener);
 		addMouseListener(mouseListener);
 		addMouseMoveListener(mouseMoveListener);
-		addPaintListener(new PaintListener() {
-			public void paintControl(PaintEvent e) {
-				SwtDeviceComponent.this.paintControl(e);
-			}
-		});
+		//A typed PaintListener makes SWT create a PaintEvent for every paint, the untyped Listener gets the Event as is
+		addListener(SWT.Paint, new PaintEventListener());
+		addListener(SWT.Resize, new ResizeEventListener());
                 
                 final Shell shell = this.getShell();
                 
@@ -554,23 +551,65 @@ public class SwtDeviceComponent extends Canvas {
 		return new Point(tmp.getWidth(), tmp.getHeight());
 	}
 
-	public void paintControl(PaintEvent pe) {
-		Point size = getSize();
+	private class PaintEventListener implements Listener {
+		public void handleEvent(Event event) {
+			SwtDeviceComponent.this.paintControl(event.gc);
+		}
+	}
 
-		if (size.x <= 0 || size.y <= 0)
+	//AllBinary: the control size is read once per resize instead of a getSize() Point for every paint
+	private int controlWidth;
+	private int controlHeight;
+
+	private class ResizeEventListener implements Listener {
+		public void handleEvent(Event event) {
+			SwtDeviceComponent.this.updateControlSize();
+		}
+	}
+
+	private void updateControlSize() {
+		final Point size = getSize();
+		this.controlWidth = size.x;
+		this.controlHeight = size.y;
+	}
+
+	//AllBinary: the graphics of fBuffer are kept between paints while fBuffer is the same and the last paint only drew
+	//images (the frame image and skin images), which leave its state unchanged. Otherwise they are disposed as before.
+	private SwtGraphics fBufferGraphics;
+
+	private void disposeBufferGraphics() {
+		if (this.fBufferGraphics != null) {
+			this.fBufferGraphics.dispose();
+			this.fBufferGraphics = null;
+		}
+	}
+
+	public void paintControl(PaintEvent pe) {
+		this.paintControl(pe.gc);
+	}
+
+	public void paintControl(GC paintGC) {
+		if (this.controlWidth == 0 && this.controlHeight == 0) this.updateControlSize();
+		final int width = this.controlWidth;
+		final int height = this.controlHeight;
+
+		if (width <= 0 || height <= 0)
 			return;
 
-		if (fBuffer != null && (bufferWidth != size.x || bufferHeight != size.y)) {
+		if (fBuffer != null && (bufferWidth != width || bufferHeight != height)) {
+            this.disposeBufferGraphics();
             fBuffer.dispose();
             fBuffer = null;
         }
 		if (fBuffer == null) {
-			fBuffer = new Image(getDisplay(), size.x, size.y);
-            bufferWidth = size.x;
-            bufferHeight = size.y;
+			fBuffer = new Image(getDisplay(), width, height);
+            bufferWidth = width;
+            bufferHeight = height;
 		}
 
-		SwtGraphics gc = SwtGraphics.forImage(fBuffer);
+		if (this.fBufferGraphics == null) this.fBufferGraphics = SwtGraphics.forImage(fBuffer);
+		final SwtGraphics gc = this.fBufferGraphics;
+		boolean keepGraphics = false;
 		try {
 			Device device = DeviceFactory.getDevice();
 
@@ -579,7 +618,7 @@ public class SwtDeviceComponent extends Canvas {
 
 			org.microemu.device.impl.Rectangle displayRectangle = ((SwtDeviceDisplay) device.getDeviceDisplay()).getDisplayRectangle();
 			gc.translate(displayRectangle.x, displayRectangle.y);
-			this.dc.paint(gc);
+			final boolean onlyImagesDrawn = this.dc.paintFrame(gc);
 			gc.translate(-displayRectangle.x, -displayRectangle.y);
 
 			if (this.prevOverButton != null) {
@@ -633,11 +672,14 @@ public class SwtDeviceComponent extends Canvas {
 				}
                             }
 			}
+			keepGraphics = onlyImagesDrawn;
 		} finally {
-			gc.dispose();
+			if (!keepGraphics) {
+				this.disposeBufferGraphics();
+			}
 		}
 
-		pe.gc.drawImage(fBuffer, 0, 0);
+		paintGC.drawImage(fBuffer, 0, 0);
 	}
 
 	private void drawImageInShape(SwtGraphics g, Image image, org.microemu.device.impl.Shape shape) {

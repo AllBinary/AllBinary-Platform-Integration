@@ -131,8 +131,10 @@ public class Logger {
 			message = message.substring(0, message.length() - 1);
 		}
                 System.out.println(message);
-                final String message2 = ExceptionUtil.getInstance().getStackTrace(throwable);
-                System.out.println(message2);
+                if (throwable != null) {
+                    final String message2 = ExceptionUtil.getInstance().getStackTrace(throwable);
+                    System.out.println(message2);
+                }
 
 		Logger.callAppenders(new LoggingEvent(level, message, getLocation(), throwable));
 	}
@@ -140,8 +142,10 @@ public class Logger {
 	private static void write(int level, String message, Throwable throwable, Object data) {
                 System.out.println(message);
                 System.out.println(data);
-                final String message2 = ExceptionUtil.getInstance().getStackTrace(throwable);
-                System.out.println(message2);
+                if (throwable != null) {
+                    final String message2 = ExceptionUtil.getInstance().getStackTrace(throwable);
+                    System.out.println(message2);
+                }
 		Logger.callAppenders(new LoggingEvent(level, message, getLocation(), throwable, data));
 	}
 

@@ -263,10 +263,22 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 		return this.numColors;
 	}
 
+	//AllBinary: the RGBA of rgbaBackgroundColor, made again when backgroundColor is another color
+	private Color rgbaBackgroundColor;
+	private RGBA backgroundColorRGBA;
+
+	private synchronized RGBA getBackgroundColorRGBA() {
+		if (this.backgroundColorRGBA == null || this.rgbaBackgroundColor != this.backgroundColor) {
+			this.backgroundColorRGBA = new RGBA(this.backgroundColor.getRed(), this.backgroundColor.getGreen(), this.backgroundColor.getBlue(), 255);
+			this.rgbaBackgroundColor = this.backgroundColor;
+		}
+		return this.backgroundColorRGBA;
+	}
+
 	public void paintControls(SwtGraphics g) {
 		Device device = DeviceFactory.getDevice();
 
-		g.setBackground(g.getColor(new RGBA(backgroundColor.getRed(), backgroundColor.getGreen(), backgroundColor.getBlue(), 255)));
+		g.setBackground(g.getColor(this.getBackgroundColorRGBA()));
 		g.fillRectangle(0, 0, displayRectangle.width, displayPaintable.y);
 //		g.fillRectangle(0, displayPaintable.y, displayPaintable.x, displayPaintable.height);
 //		g.fillRectangle(displayPaintable.x + displayPaintable.width, displayPaintable.y, displayRectangle.width
@@ -295,12 +307,6 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 		}
 	}
 
-        private int lastX = -1;
-        private int lastY = -1;
-        private int lastWidth = -1;
-        private int lastHeight = -1;
-        private org.eclipse.swt.graphics.Rectangle rectangle;
-        
 //        private MutableImage lastImage;
         //private SwtDisplayGraphics swtDisplayGraphics;
             
@@ -322,27 +328,41 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 //                g.setForeground(this.foregroundGraphicsProcessor.getColor(g, this.foregroundColorRBGA));
                 g.setForeground(g.getColor(this.foregroundColorRBGA));
 
-		org.eclipse.swt.graphics.Rectangle oldclip = g.getClipping();
+                //AllBinary: when the clipping was set through g it is saved as ints instead of a getClipping() Rectangle
+                final boolean oldClipSet = g.isClippingSet();
+                final int oldClipX = g.getClippingX();
+                final int oldClipY = g.getClippingY();
+                final int oldClipWidth = g.getClippingWidth();
+                final int oldClipHeight = g.getClippingHeight();
+		final org.eclipse.swt.graphics.Rectangle oldclip = oldClipSet ? this.noRectangle : g.getClipping();
                 final boolean shouldTranslate = !(current.getTypeAsInt() == Canvas.TYPE) || ((Canvas) current).getWidth() != this.displayRectangle.width || ((Canvas) current).getHeight() != this.displayRectangle.height;
 		if (shouldTranslate) {
 			g.translate(displayPaintable.x, displayPaintable.y);
 		}
-                
-                if(this.lastX == x && this.lastY == y && this.lastWidth == width && this.lastHeight == height) {
-                } else {
-                    this.lastX = x;
-                    this.lastY = y;
-                    this.lastWidth = width;
-                    this.lastHeight = height;
-                    this.rectangle = new org.eclipse.swt.graphics.Rectangle(x, y, width, height);
-                }
 
-                g.setClipping(this.rectangle);
+                g.setClipping(x, y, width, height);
 //                g.setClipping(new org.eclipse.swt.graphics.Rectangle(x, y, width, height));
-		
+
 		final Font oldf = g.getFont();
                 final SwtMutableImage displayImage = this.getDisplayImage();
-                final SwtDisplayGraphics swtDisplayGraphics = new SwtDisplayGraphics(g, displayImage);
+                //AllBinary: one SwtDisplayGraphics is reused (reset like a new one) unless another thread is painting with it
+                final boolean reuseDisplayGraphics;
+                synchronized (this.displayGraphicsLock) {
+                    reuseDisplayGraphics = !this.displayGraphicsInUse;
+                    if (reuseDisplayGraphics) this.displayGraphicsInUse = true;
+                }
+                final SwtDisplayGraphics swtDisplayGraphics;
+                if (reuseDisplayGraphics) {
+                    if (this.displayGraphics == null) {
+                        this.displayGraphics = new SwtDisplayGraphics(g, displayImage);
+                    } else {
+                        this.displayGraphics.reset(g, displayImage);
+                    }
+                    swtDisplayGraphics = this.displayGraphics;
+                } else {
+                    swtDisplayGraphics = new SwtDisplayGraphics(g, displayImage);
+                }
+                try {
 //                if(swtDisplayGraphics == null) {
 //                    swtDisplayGraphics = new SwtDisplayGraphics(g, displayImage);
 //                } else //if(lastImage != getDisplayImage()) 
@@ -353,14 +373,30 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
                 
                 da.paint(swtDisplayGraphics);
 //                da.paint(new SwtDisplayGraphics(g, getDisplayImage()));
-                
+                } finally {
+                    if (reuseDisplayGraphics) {
+                        synchronized (this.displayGraphicsLock) {
+                            this.displayGraphicsInUse = false;
+                        }
+                    }
+                }
+
 		g.setFont(oldf);
 		if (shouldTranslate) {
 			g.translate(-displayPaintable.x, -displayPaintable.y);
 		}
-		g.setClipping(oldclip);
-            
+                if (oldClipSet) {
+                    g.setClipping(oldClipX, oldClipY, oldClipWidth, oldClipHeight);
+                } else {
+                    g.setClipping(oldclip);
+                }
+
         }
+
+        private final org.eclipse.swt.graphics.Rectangle noRectangle = new org.eclipse.swt.graphics.Rectangle(0, 0, 0, 0);
+        private final Object displayGraphicsLock = new Object();
+        private boolean displayGraphicsInUse;
+        private SwtDisplayGraphics displayGraphics;
 
 	public void repaint(int x, int y, int width, int height) {
             this.repaintProcessor.repaint(context, x, y, width, height);

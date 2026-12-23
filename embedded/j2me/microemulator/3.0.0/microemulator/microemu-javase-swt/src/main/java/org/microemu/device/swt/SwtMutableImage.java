@@ -25,8 +25,11 @@ package org.microemu.device.swt;
 
 import javax.microedition.lcdui.PostLoadImageProcessor;
 
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.Rectangle;
 
 import org.microemu.app.ui.swt.SwtDeviceComponent;
 import org.microemu.device.MutableImage;
@@ -38,6 +41,11 @@ public class SwtMutableImage extends MutableImage {
     public org.eclipse.swt.graphics.Image image;
 
     private org.eclipse.swt.graphics.GC gc;
+
+    //AllBinary: the size of sizeImage, so getWidth and getHeight need no getBounds() Rectangle
+    private org.eclipse.swt.graphics.Image sizeImage;
+    private int width;
+    private int height;
 
     public SwtMutableImage(final String name) {
         super(name, null);
@@ -116,8 +124,35 @@ public class SwtMutableImage extends MutableImage {
 //		displayGraphics.fillRect(0, 0, width, height);
         
         this.platformImage = PostLoadPlatformMutableImage.getInstance();
+
+        final Rectangle bounds = image.getBounds();
+        this.width = bounds.width;
+        this.height = bounds.height;
+        this.sizeImage = image;
     }
     
+    //AllBinary: the background of a new GC (white), read before the first frame
+    private Color newGcBackground;
+
+    //AllBinary: SwtDisplayComponent reuses frame images and their GC. Before each frame the GC is put in the state of a
+    //new GC (no GDI+, clipping, alpha or transform left from the frame before) and the image is filled white, the same
+    //as a new SwtMutableImage(width, height). The foreground and the font are set by SwtDisplayGraphics and
+    //SwtDeviceDisplay.paintDisplayable. Called for a new image too, before anything is drawn with its GC.
+    public void renewGc(final int width, final int height) {
+        if (this.gc.isDisposed()) {
+            this.gc = new GC(this.image);
+        }
+        if (this.newGcBackground == null) {
+            this.newGcBackground = this.gc.getBackground();
+        }
+        this.gc.setAdvanced(false);
+        this.gc.setTransform(null);
+        this.gc.setAntialias(SWT.DEFAULT);
+        this.gc.setInterpolation(SWT.DEFAULT);
+        this.gc.setBackground(this.newGcBackground);
+        this.gc.fillRectangle(0, 0, width, height);
+    }
+
     public javax.microedition.lcdui.Graphics getGraphics() {
         return this.platformImage.getGraphics(this.gc, getWidth(), getHeight(), this);
     }
@@ -140,10 +175,16 @@ public class SwtMutableImage extends MutableImage {
     }
 
     public int getWidth() {
+        if (this.image != null && this.image == this.sizeImage) {
+            return this.width;
+        }
         return this.platformImage.getSurfaceWidth(this.image, 0);
     }
 
     public int getHeight() {
+        if (this.image != null && this.image == this.sizeImage) {
+            return this.height;
+        }
         return this.platformImage.getSurfaceHeight(this.image, 0);
     }
 

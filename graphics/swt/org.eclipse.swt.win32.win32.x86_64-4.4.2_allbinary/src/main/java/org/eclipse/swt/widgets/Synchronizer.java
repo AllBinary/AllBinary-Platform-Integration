@@ -43,6 +43,13 @@ public class Synchronizer {
 	static final int GROW_SIZE = 4;
 	static final int MESSAGE_LIMIT = 64;
 
+	//AllBinary: locks are kept after they run and reused so a per frame asyncExec or syncExec does not allocate.
+	//asyncExec locks are freed by the UI thread after they run. syncExec locks are waited on by the calling thread, so
+	//that thread frees them once it sees them done under the lock's monitor (the UI thread no longer touches them then).
+	static final int FREE_LOCK_LIMIT = 8;
+	final RunnableLock [] freeLocks = new RunnableLock [FREE_LOCK_LIMIT];
+	int freeLockCount;
+
 	//TEMPORARY CODE
 	static final boolean IS_CARBON = "carbon".equals (SWT.getPlatform ());
 	static final boolean IS_COCOA = "cocoa".equals (SWT.getPlatform ());
@@ -91,7 +98,40 @@ protected void asyncExec (Runnable runnable) {
 			return;
 		}
 	}
-	addLast (new RunnableLock (runnable));
+	addLast (getAsyncLock (runnable));
+}
+
+RunnableLock getAsyncLock (Runnable runnable) {
+	return this.getLock (runnable, true);
+}
+
+//reusable: true when the UI thread frees the lock after it runs (asyncExec), false when the waiting thread does
+RunnableLock getLock (Runnable runnable, boolean reusable) {
+	RunnableLock lock = null;
+	synchronized (this.freeLocks) {
+		if (this.freeLockCount > 0) {
+			lock = this.freeLocks [--this.freeLockCount];
+			this.freeLocks [this.freeLockCount] = null;
+		}
+	}
+	if (lock == null) {
+		lock = new RunnableLock (runnable);
+	} else {
+		lock.runnable = runnable;
+	}
+	lock.reusable = reusable;
+	return lock;
+}
+
+void freeAsyncLock (RunnableLock lock) {
+	lock.runnable = null;
+	lock.thread = null;
+	lock.throwable = null;
+	synchronized (this.freeLocks) {
+		if (this.freeLockCount < FREE_LOCK_LIMIT) {
+			this.freeLocks [this.freeLockCount++] = lock;
+		}
+	}
 }
 
 int getMessageCount () {
@@ -144,6 +184,9 @@ boolean runAsyncMessages (boolean all) {
 				}
 				this.syncThread = null;
 				lock.notifyAll ();
+				if (lock.reusable) {
+					this.freeAsyncLock (lock);
+				}
 			}
 		}
 	} while (all);
@@ -173,7 +216,7 @@ protected void syncExec (Runnable runnable) {
 				this.display.wake ();
 				return;
 			}
-			lock = new RunnableLock (runnable);
+			lock = this.getLock (runnable, false);
 			/*
 			 * Only remember the syncThread for syncExec.
 			 */
@@ -209,8 +252,10 @@ protected void syncExec (Runnable runnable) {
 		if (interrupted) {
 			Compatibility.interrupt();
 		}
-		if (lock.throwable != null) {
-			SWT.error (SWT.ERROR_FAILED_EXEC, lock.throwable);
+		final Throwable throwable = lock.throwable;
+		this.freeAsyncLock (lock);
+		if (throwable != null) {
+			SWT.error (SWT.ERROR_FAILED_EXEC, throwable);
 		}
 	}
 }

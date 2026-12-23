@@ -52,4 +52,44 @@ public final class GCData {
 	public float gdipXOffset, gdipYOffset;
 	public int uiState = 0;
 	public boolean focusDrawn;
+
+	//AllBinary: puts every field back to its initial value so a control can reuse one GCData for each paint
+	public void reset() {
+		this.device = null;
+		this.style = 0;
+		this.state = -1;
+		this.foreground = -1;
+		this.background = -1;
+		this.font = null;
+		this.foregroundPattern = null;
+		this.backgroundPattern = null;
+		this.lineStyle = SWT.LINE_SOLID;
+		this.lineWidth = 0;
+		this.lineCap = SWT.CAP_FLAT;
+		this.lineJoin = SWT.JOIN_MITER;
+		this.lineDashesOffset = 0;
+		this.lineDashes = null;
+		this.lineMiterLimit = 10;
+		this.alpha = 0xFF;
+		this.image = null;
+		this.ps = null;
+		this.layout = -1;
+		this.hPen = 0;
+		this.hOldPen = 0;
+		this.hBrush = 0;
+		this.hOldBrush = 0;
+		this.hNullBitmap = 0;
+		this.hwnd = 0;
+		this.gdipGraphics = 0;
+		this.gdipPen = 0;
+		this.gdipBrush = 0;
+		this.gdipFgBrush = 0;
+		this.gdipBgBrush = 0;
+		this.gdipFont = 0;
+		this.hGDIFont = 0;
+		this.gdipXOffset = 0;
+		this.gdipYOffset = 0;
+		this.uiState = 0;
+		this.focusDrawn = false;
+	}
 }

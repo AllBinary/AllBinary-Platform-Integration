@@ -687,7 +687,10 @@ public class BareMain extends Common
                     midlet.midletHelper.midlet = midlet;
 
                     final SwtMIDletHelper swtMIDletHelper = (SwtMIDletHelper) midlet.midletHelper;
-                    ((MidletJOGLInterface) midlet).initView();
+                    //Native desktop midlets do not implement MidletJOGLInterface
+                    if (midlet instanceof MidletJOGLInterface) {
+                        ((MidletJOGLInterface) midlet).initView();
+                    }
                     //logUtil.putF("initView", midlet, "main2");
                     BareMain.devicePanel.addMouseListener(swtMIDletHelper);
                     BareMain.devicePanel.addMouseMoveListener(swtMIDletHelper);

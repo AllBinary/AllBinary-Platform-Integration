@@ -1366,8 +1366,19 @@ LRESULT WM_GETFONT (long /*int*/ wParam, long /*int*/ lParam) {
 	LRESULT result = super.WM_GETFONT (wParam, lParam);
 	if (result != null) return result;
 	long /*int*/ code = callWindowProc (handle, OS.WM_GETFONT, wParam, lParam);
-	if (code != 0) return new LRESULT (code);
-	return new LRESULT (font != null ? font.handle : defaultFont ());
+	if (code != 0) return this.getFontLResult (code);
+	return this.getFontLResult (font != null ? font.handle : defaultFont ());
+}
+
+//AllBinary: windowProc only reads the value of the returned LRESULT, so WM_GETFONT (sent for every paint GC) reuses
+//one LRESULT per Composite while the font handle is the same
+LRESULT fontLResult;
+
+LRESULT getFontLResult (long /*int*/ hFont) {
+	if (this.fontLResult == null || this.fontLResult.value != hFont) {
+		this.fontLResult = new LRESULT (hFont);
+	}
+	return this.fontLResult;
 }
 
 LRESULT WM_LBUTTONDOWN (long /*int*/ wParam, long /*int*/ lParam) {
@@ -1430,6 +1441,89 @@ LRESULT WM_PARENTNOTIFY (long /*int*/ wParam, long /*int*/ lParam) {
 	return super.WM_PARENTNOTIFY (wParam, lParam);
 }
 
+//AllBinary: paint objects reused by WM_PAINT (paint listeners in this code base do not keep the Event or its GC)
+boolean paintObjectsInUse;
+PAINTSTRUCT paintStructure;
+GCData paintData;
+GC reusedPaintGC;
+Event paintEvent;
+RECT paintRect;
+RECT paintTargetRect;
+long /*int*/ [] paintHdcArray;
+
+GCData getPaintData (boolean reuse) {
+	if (!reuse) return new GCData ();
+	if (this.paintData == null) {
+		this.paintData = new GCData ();
+	} else {
+		this.paintData.reset ();
+	}
+	return this.paintData;
+}
+
+Event getPaintEvent (boolean reuse) {
+	if (!reuse) return new Event ();
+	if (this.paintEvent == null) {
+		this.paintEvent = new Event ();
+	} else {
+		this.resetPaintEvent (this.paintEvent);
+	}
+	return this.paintEvent;
+}
+
+//The RECTs are filled by SetRect or GetRgnBox before every use
+RECT getPaintRect (boolean reuse) {
+	if (!reuse) return new RECT ();
+	if (this.paintRect == null) this.paintRect = new RECT ();
+	return this.paintRect;
+}
+
+RECT getPaintTargetRect (boolean reuse) {
+	if (!reuse) return new RECT ();
+	if (this.paintTargetRect == null) this.paintTargetRect = new RECT ();
+	return this.paintTargetRect;
+}
+
+long /*int*/ [] getPaintHdcArray (boolean reuse) {
+	if (!reuse) return new long /*int*/ [1];
+	if (this.paintHdcArray == null) this.paintHdcArray = new long /*int*/ [1];
+	this.paintHdcArray [0] = 0;
+	return this.paintHdcArray;
+}
+
+void resetPaintEvent (Event event) {
+	event.display = null;
+	event.widget = null;
+	event.type = 0;
+	event.detail = 0;
+	event.item = null;
+	event.index = 0;
+	event.gc = null;
+	event.x = 0;
+	event.y = 0;
+	event.width = 0;
+	event.height = 0;
+	event.count = 0;
+	event.time = 0;
+	event.button = 0;
+	event.character = 0;
+	event.keyCode = 0;
+	event.keyLocation = 0;
+	event.stateMask = 0;
+	event.start = 0;
+	event.end = 0;
+	event.text = StringUtil.getInstance().EMPTY_STRING;
+	event.segments = null;
+	event.segmentsChars = null;
+	event.doit = true;
+	event.data = null;
+	event.touches = null;
+	event.xDirection = 0;
+	event.yDirection = 0;
+	event.magnification = 0;
+	event.rotation = 0;
+}
+
 LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 	if ((state & DISPOSE_SENT) != 0) return LRESULT.ZERO;
 	if ((state & CANVAS) == 0 || (state & FOREIGN_HANDLE) != 0) {
@@ -1445,7 +1539,18 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 	}
 
 	/* Paint the control and the background */
-	PAINTSTRUCT ps = new PAINTSTRUCT ();
+	//AllBinary: one PAINTSTRUCT, GCData, GC and Event per Composite are reused for each paint (BeginPaint fills the
+	//whole PAINTSTRUCT, GCData and Event are reset, the GC is disposed at the end of each paint).
+	//A paint of this Composite inside its own paint, or after a paint that threw, makes new ones like before.
+	final boolean reusePaintObjects = !this.paintObjectsInUse;
+	PAINTSTRUCT ps;
+	if (reusePaintObjects) {
+		this.paintObjectsInUse = true;
+		if (this.paintStructure == null) this.paintStructure = new PAINTSTRUCT ();
+		ps = this.paintStructure;
+	} else {
+		ps = new PAINTSTRUCT ();
+	}
 	if (hooks (SWT.Paint) || filters (SWT.Paint)) {
 
 		/* Use the buffered paint when possible */
@@ -1462,29 +1567,29 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 			int width = ps.right - ps.left;
 			int height = ps.bottom - ps.top;
 			if (width != 0 && height != 0) {
-				long /*int*/ [] phdc = new long /*int*/ [1];
+				long /*int*/ [] phdc = this.getPaintHdcArray (reusePaintObjects);
 				int flags = OS.BPBF_COMPATIBLEBITMAP;
-				RECT prcTarget = new RECT ();
+				RECT prcTarget = this.getPaintTargetRect (reusePaintObjects);
 				OS.SetRect (prcTarget, ps.left, ps.top, ps.right, ps.bottom);
 				long /*int*/ hBufferedPaint = OS.BeginBufferedPaint (hDC, prcTarget, flags, null, phdc);
-				GCData data = new GCData ();
+				GCData data = this.getPaintData (reusePaintObjects);
 				data.device = display;
 				data.foreground = getForegroundPixel ();
 				Control control = findBackgroundControl ();
 				if (control == null) control = this;
 				data.background = control.getBackgroundPixel ();
-				data.font = Font.win32_new(display, OS.SendMessage (handle, OS.WM_GETFONT, 0, 0));
+				data.font = this.getWindowFont (handle);
 				data.uiState = (int)/*64*/OS.SendMessage (handle, OS.WM_QUERYUISTATE, 0, 0);
 				if ((style & SWT.NO_BACKGROUND) != 0) {
 					/* This code is intentionally commented because it may be slow to copy bits from the screen */
 					//paintGC.copyArea (image, ps.left, ps.top);
 				} else {
-					RECT rect = new RECT ();
+					RECT rect = this.getPaintRect (reusePaintObjects);
 					OS.SetRect (rect, ps.left, ps.top, ps.right, ps.bottom);
 					drawBackground (phdc [0], rect);
 				}
 				GC gc = GC.win32_new (phdc [0], data);
-				Event event = new Event ();
+				Event event = this.getPaintEvent (reusePaintObjects);
 				event.gc = gc;			
 				event.x = ps.left;
 				event.y = ps.top;
@@ -1492,6 +1597,7 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 				event.height = height;
 				sendEvent (SWT.Paint, event);
 				if (data.focusDrawn && !isDisposed ()) updateUIState ();
+				event.gc = null;
 				gc.dispose ();
 				OS.EndBufferedPaint (hBufferedPaint, true);
 			}
@@ -1499,10 +1605,30 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 		} else {
 			
 			/* Create the paint GC */
-			GCData data = new GCData ();
+			GCData data;
+			if (reusePaintObjects) {
+				if (this.paintData == null) {
+					this.paintData = new GCData ();
+				} else {
+					this.paintData.reset ();
+				}
+				data = this.paintData;
+			} else {
+				data = new GCData ();
+			}
 			data.ps = ps;
 			data.hwnd = handle;
-			GC gc = GC.win32_new (this, data);
+			GC gc;
+			if (reusePaintObjects) {
+				if (this.reusedPaintGC == null) {
+					this.reusedPaintGC = GC.win32_new (this, data);
+				} else {
+					this.reusedPaintGC = GC.win32_new (this.reusedPaintGC, this, data);
+				}
+				gc = this.reusedPaintGC;
+			} else {
+				gc = GC.win32_new (this, data);
+			}
 
 			/* Get the system region for the paint HDC */
 			long /*int*/ sysRgn = 0;
@@ -1555,15 +1681,25 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 						/* This code is intentionally commented because it may be slow to copy bits from the screen */
 						//paintGC.copyArea (image, ps.left, ps.top);						
 					} else {
-						RECT rect = new RECT ();
+						RECT rect = this.getPaintRect (reusePaintObjects);
 						OS.SetRect (rect, ps.left, ps.top, ps.right, ps.bottom);
 						drawBackground (gc.handle, rect);
 					}
 				}
-				Event event = new Event ();
-				event.gc = gc;			
+				Event event;
+				if (reusePaintObjects) {
+					if (this.paintEvent == null) {
+						this.paintEvent = new Event ();
+					} else {
+						this.resetPaintEvent (this.paintEvent);
+					}
+					event = this.paintEvent;
+				} else {
+					event = new Event ();
+				}
+				event.gc = gc;
 				RECT rect = null;
-				if ((style & SWT.NO_MERGE_PAINTS) != 0 && OS.GetRgnBox (sysRgn, rect = new RECT ()) == OS.COMPLEXREGION) {
+				if ((style & SWT.NO_MERGE_PAINTS) != 0 && OS.GetRgnBox (sysRgn, rect = this.getPaintRect (reusePaintObjects)) == OS.COMPLEXREGION) {
 					int nBytes = OS.GetRegionData (sysRgn, 0, null);
 					int [] lpRgnData = new int [nBytes / 4];
 					OS.GetRegionData (sysRgn, nBytes, lpRgnData);
@@ -1583,7 +1719,7 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 					}
 				} else {
 					if ((style & (SWT.DOUBLE_BUFFERED | SWT.NO_BACKGROUND | SWT.TRANSPARENT)) == 0) {
-						if (rect == null) rect = new RECT ();
+						if (rect == null) rect = this.getPaintRect (reusePaintObjects);
 						OS.SetRect (rect, ps.left, ps.top, ps.right, ps.bottom);
 						drawBackground (gc.handle, rect);
 					}
@@ -1615,12 +1751,13 @@ LRESULT WM_PAINT (long /*int*/ wParam, long /*int*/ lParam) {
 	} else {
 		long /*int*/ hDC = OS.BeginPaint (handle, ps);
 		if ((style & (SWT.NO_BACKGROUND | SWT.TRANSPARENT)) == 0) {
-			RECT rect = new RECT ();
+			RECT rect = this.getPaintRect (reusePaintObjects);
 			OS.SetRect (rect, ps.left, ps.top, ps.right, ps.bottom);
 			drawBackground (hDC, rect);
 		}
 		OS.EndPaint (handle, ps);
 	}
+	if (reusePaintObjects) this.paintObjectsInUse = false;
 
 	/* Restore the clipping bits */
 	if (!OS.IsWinCE && !isDisposed ()) { 
@@ -1657,7 +1794,7 @@ LRESULT WM_PRINTCLIENT (long /*int*/ wParam, long /*int*/ lParam) {
 			Control control = findBackgroundControl ();
 			if (control == null) control = this;
 			data.background = control.getBackgroundPixel ();
-			data.font = Font.win32_new(display, OS.SendMessage (handle, OS.WM_GETFONT, 0, 0));
+			data.font = this.getWindowFont (handle);
 			data.uiState = (int)/*64*/OS.SendMessage (handle, OS.WM_QUERYUISTATE, 0, 0);
 			GC gc = GC.win32_new (wParam, data);
 			Event event = new Event ();

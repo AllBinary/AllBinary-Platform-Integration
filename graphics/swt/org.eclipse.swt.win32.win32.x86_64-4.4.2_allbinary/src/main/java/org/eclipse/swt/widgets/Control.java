@@ -1741,10 +1741,22 @@ public long /*int*/ internal_new_GC (GCData data) {
 		if (control == null) control = this;
 		int background = control.getBackgroundPixel ();
 		if (background != OS.GetBkColor (hDC)) data.background = background;
-		data.font = this.font != null ? this.font : Font.win32_new (display, OS.SendMessage (hwnd, OS.WM_GETFONT, 0, 0));
+		data.font = this.font != null ? this.font : this.getWindowFont (hwnd);
 		data.uiState = (int)/*64*/OS.SendMessage (hwnd, OS.WM_QUERYUISTATE, 0, 0);
 	}
 	return hDC;
+}
+
+//AllBinary: the Font wrapper of the window font is kept while the window font handle stays the same, so a GC does not
+//make a Font each time (the wrapper owns no OS resource and is never disposed by SWT)
+Font windowFont;
+
+Font getWindowFont (long /*int*/ hwnd) {
+	long /*int*/ hFont = OS.SendMessage (hwnd, OS.WM_GETFONT, 0, 0);
+	if (this.windowFont == null || this.windowFont.handle != hFont) {
+		this.windowFont = Font.win32_new (display, hFont);
+	}
+	return this.windowFont;
 }
 
 /**	 

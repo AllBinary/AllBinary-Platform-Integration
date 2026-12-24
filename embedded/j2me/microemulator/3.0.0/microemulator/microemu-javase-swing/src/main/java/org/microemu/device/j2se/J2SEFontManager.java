@@ -43,6 +43,12 @@ public class J2SEFontManager implements FontManagerImpl
 	private static int SIZE_MEDIUM = 11;
 	private static int SIZE_LARGE = 13;
 
+	//AllBinary: the font that the system and proportional faces use. Call init afterwards for fonts that are already made.
+	public static void setFaceName(final String name) {
+		FACE_SYSTEM_NAME = name;
+		FACE_PROPORTIONAL_NAME = name;
+	}
+
 	private Hashtable fonts = new Hashtable();
 
 	private boolean antialiasing;

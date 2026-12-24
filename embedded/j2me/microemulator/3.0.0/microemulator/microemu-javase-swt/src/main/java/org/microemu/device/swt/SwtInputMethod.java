@@ -181,6 +181,12 @@ public class SwtInputMethod extends InputMethodImpl {
 			case SWT.DEL:
                             midpKeyCode = 46;
                             break;
+                        case SWT.SHIFT:
+                            midpKeyCode = 16;
+                            break;
+                        case SWT.CTRL:
+                            midpKeyCode = 17;
+                            break;
                         case SWT.ARROW_LEFT:
                             midpKeyCode = 37;
                             break;
@@ -311,7 +317,7 @@ public class SwtInputMethod extends InputMethodImpl {
 	public void keyPressed(KeyEvent ev) {
             
             boolean isShiftPressed = (ev.stateMask & SWT.SHIFT) != 0;
-            if(isShiftPressed) {
+            if(isShiftPressed && ev.keyCode >= 'a' && ev.keyCode <= 'z') {
                 ev.keyCode -= 0x20;
             }
 
@@ -389,6 +395,12 @@ public class SwtInputMethod extends InputMethodImpl {
 
 			int midpKeyCode;
 			switch (ev.keyCode) {
+                        case SWT.SHIFT:
+                            midpKeyCode = 16;
+                            break;
+                        case SWT.CTRL:
+                            midpKeyCode = 17;
+                            break;
                         case SWT.ARROW_LEFT:
                             midpKeyCode = 37;
                             break;

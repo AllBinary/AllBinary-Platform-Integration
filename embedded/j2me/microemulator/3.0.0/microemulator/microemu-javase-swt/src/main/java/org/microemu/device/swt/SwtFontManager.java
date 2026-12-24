@@ -47,6 +47,12 @@ public class SwtFontManager implements FontManagerImpl {
 
 	static int SIZE_LARGE = 10;
 
+	//AllBinary: the font that the system and proportional faces use. Call init afterwards for fonts that are already made.
+	public static void setFaceName(final String name) {
+		FACE_SYSTEM_NAME = name;
+		FACE_PROPORTIONAL_NAME = name;
+	}
+
 	private Hashtable fonts = new Hashtable();
 
 	//AllBinary: the fonts already looked up in fonts by their key (face, style and size bits, all below 128), so getFont

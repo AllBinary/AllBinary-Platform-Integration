@@ -216,6 +216,7 @@ public class StringComponent
                 // " commonLabels.INDEX_LABEL + prevIndex, this, "paint");
                 g.drawSubstring(this.paintComponentProperties.text, prevIndex, this.paintComponentProperties.breaks[i] - prevIndex, 0, y, 0);
                 prevIndex = this.paintComponentProperties.breaks[i];
+                if (this.paintComponentProperties.text.charAt(prevIndex) == '\n') { prevIndex++; }
                 y += this.font.getHeight();
             }
             if (prevIndex != this.paintComponentProperties.text.length())
@@ -302,6 +303,7 @@ public class StringComponent
             int newbreaks[] = new int[breaks.length + 4];
             this.systemWrapper.arraycopy(breaks, 0, newbreaks, 0, this.stringComponentProperties.numOfBreaks);
             this.stringComponentProperties.breaks = newbreaks;
+            breaks = newbreaks;
         }
         this.systemWrapper.arraycopy(breaks, i, breaks, i + 1, this.stringComponentProperties.numOfBreaks - i);
         this.stringComponentProperties.breaks[i] = pos;
@@ -336,23 +338,24 @@ public class StringComponent
                 this.insertBreak(i);
                 canBreak = 0;
                 prevIndex = i + 1;
+                i++;
                 continue;
             }
-            if (this.stringComponentProperties.text.length() > prevIndex + i + 1 && this.font.substringWidth(this.stringComponentProperties.text, prevIndex, i - prevIndex + 1) > this.stringComponentProperties.width)
+            if (i > prevIndex && this.font.substringWidth(this.stringComponentProperties.text, prevIndex, i - prevIndex + 1) > this.stringComponentProperties.width)
             {
                 //System.out.println("insert can break: " + this.font.substringWidth(this.stringComponentProperties.text, prevIndex, i - prevIndex + 1) + ">" + this.stringComponentProperties.width);
-                if (canBreak != 0)
+                if (canBreak > prevIndex && canBreak <= i)
                 {
                     //System.out.println("insert can break with0: " + this.stringComponentProperties.text.charAt(i) + " at: " + i);
                     this.insertBreak(canBreak);
-                    i = canBreak;
-                    prevIndex = i;
+                    prevIndex = canBreak;
+                    i = canBreak - 1;
                 }
                 else
                 {
                     //System.out.println("insert can break with: " + this.stringComponentProperties.text.charAt(i) + " at: " + i);
                     this.insertBreak(i);
-                    prevIndex = i + 1;
+                    prevIndex = i;
                 }
                 canBreak = 0;
             }

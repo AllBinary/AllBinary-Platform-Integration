@@ -222,8 +222,8 @@ public class SwtFontManager implements FontManagerImpl {
 	}
 
 	@Override
-	public int substringWidth(Font f, String str, int offset, int len) {
-                return this.getFont(f).stringWidth(str.substring(offset, len));
+	public int substringWidth(final Font f, final String str, final int offset, final int len) {
+                return this.getFont(f).stringWidth(str.substring(offset, offset + len));
 	}
 	
 }

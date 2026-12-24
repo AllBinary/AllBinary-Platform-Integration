@@ -28,6 +28,8 @@ package org.microemu.device;
 public class DeviceFactory 
 {
   private static Device device;
+
+  private static FontManager fontManager;
   
   
   public static Device getDevice()
@@ -36,6 +38,23 @@ public class DeviceFactory
   }
   
   
+  /** The font manager of the device unless another one was set. */
+  public static FontManager getFontManager()
+  {
+    if (DeviceFactory.fontManager != null) {
+      return DeviceFactory.fontManager;
+    }
+    return DeviceFactory.device.getFontManager();
+  }
+
+
+  /** For a renderer with its own fonts. Text is then measured with the same font that draws it. */
+  public static void setFontManager(FontManager fontManager)
+  {
+    DeviceFactory.fontManager = fontManager;
+  }
+
+
   public static void setDevice(Device device)
   {
 	  if (DeviceFactory.device != null) {

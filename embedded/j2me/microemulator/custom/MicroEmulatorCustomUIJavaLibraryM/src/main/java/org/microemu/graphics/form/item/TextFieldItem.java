@@ -101,10 +101,10 @@ public class TextFieldItem extends TextItem implements UpdateMyFontInterface
         return this.stringComponent.getText();
     }
 
-    public void setString(String string)
+    public synchronized void setString(final String string)
     {
-        if(string.length() < this.maxSize)
-        {
+        if (string.length() < this.maxSize) {
+            this.position = Math.min(this.position,string.length());
             this.stringComponent.setText(string);
         }
     }
@@ -115,7 +115,7 @@ public class TextFieldItem extends TextItem implements UpdateMyFontInterface
         this.caretVisible = caretVisible;
     }
 
-    private int getCharPositionX(Graphics graphics)
+    private synchronized int getCharPositionX(final Graphics graphics)
     {
         //return graphics.getFont().stringWidth(this.stringComponent.getText().substring(0, this.getCaretPosition()));
         return this.stringComponent.getCharPositionX(this.getCaretPosition());

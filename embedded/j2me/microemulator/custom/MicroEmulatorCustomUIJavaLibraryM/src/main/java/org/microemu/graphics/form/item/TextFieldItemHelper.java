@@ -164,7 +164,7 @@ public class TextFieldItemHelper
 
             this.textFieldItem.setString(start + end);
             
-            this.setCaretPosition(this.textFieldItem.getCaretPosition() - 1);
+            this.setCaretPosition(start.length());
             
             this.canvas.repaint();
         }
@@ -181,7 +181,7 @@ public class TextFieldItemHelper
 
             this.textFieldItem.setString(start + end);
 
-            this.setCaretPosition(this.textFieldItem.getCaretPosition() - 1);
+            this.setCaretPosition(start.length());
 
             this.canvas.repaint();
         }

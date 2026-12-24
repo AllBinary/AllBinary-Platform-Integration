@@ -28,6 +28,7 @@ import org.allbinary.graphics.displayable.CanvasStrings;
 
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.PaletteData;
+import org.eclipse.swt.graphics.RGB;
 
 import org.microemu.app.ui.swt.SwtDeviceComponent;
 
@@ -156,41 +157,26 @@ public class SwtImmutableImage extends javax.microedition.lcdui.Image {
         final ImageData imageData = this.image.getImageData();
         this.depth = imageData.depth;
         //System.out.println("TWB mutable id: " + img);
-        final byte[] alphas = new byte[width * height];
-        for (int i = 0; i < height; i++) {
-            imageData.getPixels(x, y + i, scanlength, argb, offset + (i * width));
-            imageData.getAlphas(x, y + i, scanlength, alphas, offset + (i * width));
-        }
-
-        //TWB - This hack gets the alpha values
-        if(this.depth == 24) {
-            final int size = argb.length;
-            //getPixels gives the pixels in the order of the palette. On Windows a 24 bit image is BGR
-            //(redMask 0xFF) after SWT makes its DIB, so they are moved to the 0xRRGGBB of an ARGB int first.
-            final PaletteData palette = imageData.palette;
-            if (palette.isDirect && !(palette.redMask == 0xFF0000 && palette.greenMask == 0xFF00 && palette.blueMask == 0xFF)) {
-                for (int i = 0; i < size; i++) {
-                    argb[i] = this.toRGB(palette, argb[i]);
-                }
+        final PaletteData palette = imageData.palette;
+        final byte[] alphas = new byte[width];
+        for (int row=0; row<height; row++) {
+            final int start = offset+row*scanlength;
+            imageData.getPixels(x,y+row,width,argb,start);
+            if (imageData.alphaData != null) {
+                imageData.getAlphas(x,y+row,width,alphas,0);
             }
-            for (int i = 0; i < size; i++) {
-                if ((alphas[i] & 0xFF) == 0) {
-                    if(this.getName() == this.FONT_ATLAS) {
-                        argb[i] = 0x00000000;  
-                    } else {
-                        argb[i] = (alphas[i] << 24) | argb[i];
-                    }
-                } else if (argb[i] == 0xd7d0d0) {
-                    if(this.getName() == this.FONT_ATLAS) {
-                        argb[i] = 0x00000000;  
-                    } else {
-                        argb[i] = (alphas[i] << 24) | argb[i];
-                    }
+            for (int col=0; col<width; col++) {
+                final int pixel = argb[start+col];
+                final int rgb;
+                if (palette.isDirect) {
+                    rgb = this.toRGB(palette,pixel);
                 } else {
-                    //for the font atlas with white text on transparent background.
-                    //argb[i] = 0xFF000000 | argb[i];
-                    argb[i] = (alphas[i] << 24) | argb[i];
+                    final RGB color = palette.getRGB(pixel);
+                    rgb = (color.red<<16) | (color.green<<8) | color.blue;
                 }
+                final int alpha = pixel == imageData.transparentPixel && imageData.transparentPixel != -1 ? 0 :
+                        imageData.alphaData != null ? alphas[col]&255 : imageData.alpha>=0 ? imageData.alpha : 255;
+                argb[start+col] = alpha == 0 && this.getName() == this.FONT_ATLAS ? 0 : (alpha<<24) | rgb;
             }
         }
 

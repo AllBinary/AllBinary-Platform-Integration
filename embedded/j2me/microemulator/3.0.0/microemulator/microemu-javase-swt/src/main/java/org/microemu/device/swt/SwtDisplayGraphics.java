@@ -31,6 +31,9 @@ import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.game.Sprite;
 
 import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.PaletteData;
+import org.eclipse.swt.widgets.Display;
 //import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.RGBA;
 import org.eclipse.swt.graphics.Rectangle;
@@ -282,10 +285,33 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 	}
 
 
-	public void drawRGB(int[] rgbData, int offset, int scanlength, int x, int y, int width, int height, boolean processAlpha) {
-		// TODO implement drawRGB
-		super.drawRGB(rgbData, offset, scanlength, x, y, width, height, processAlpha);
-	}
+    public void drawRGB(final int[] rgbData, final int offset, final int scanlength,
+            final int x, final int y, final int width, final int height, final boolean processAlpha) {
+        if (rgbData == null) { throw new NullPointerException(); }
+        if (width <= 0 || height <= 0) { return; }
+        final long last = offset + (long)(height - 1) * scanlength;
+        if (Math.min(offset,last) < 0 || Math.max(offset,last) + width > rgbData.length) {
+            throw new ArrayIndexOutOfBoundsException();
+        }
+        final ImageData data = new ImageData(width,height,32,new PaletteData(0xff0000,0xff00,0xff));
+        if (processAlpha) { data.alphaData = new byte[width*height]; }
+        for (int row = 0; row < height; row++) {
+            final int start = offset + row * scanlength;
+            data.setPixels(0,row,width,rgbData,start);
+            if (processAlpha) {
+                for (int col = 0; col < width; col++) {
+                    data.alphaData[row*width+col] = (byte)(rgbData[start+col] >>> 24);
+                }
+            }
+        }
+        // org.eclipse.swt.graphics.Image shares its name with javax.microedition.lcdui.Image.
+        final org.eclipse.swt.graphics.Image image = new org.eclipse.swt.graphics.Image(Display.getDefault(),data);
+        try {
+            this.g.drawImage(image,x,y);
+        } finally {
+            image.dispose();
+        }
+    }
 	
 	
     public void fillTriangle(int x1, int y1, int x2, int y2, int x3, int y3) {

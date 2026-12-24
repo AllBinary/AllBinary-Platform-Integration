@@ -24,6 +24,7 @@ package javax.microedition.lcdui;
 import java.util.Hashtable;
 
 import org.microemu.device.DeviceFactory;
+import org.microemu.device.FontManager;
 
 
 
@@ -65,6 +66,9 @@ public final class Font
 	
 	private int height = -1;
 	
+	/** Font manager that the height and the baseline are from. */
+	private FontManager metricsFontManager;
+	
 
 	private Font(int face, int style, int size)
 	{
@@ -100,7 +104,8 @@ public final class Font
 	
 	public static Font getFont(int face, int style, int size)
 	{
-		Integer key = new Integer(style + size + face);
+		// The face and the style use the low 8 bits, so a bold font is not mixed up with the next size.
+		Integer key = new Integer((size << 8) + face + style);
 		Font result = (Font) fonts.get(key);
 		if (result == null) {
                         //System.out.println("javax.microedition.lcdui.Font: " + face + " style: " + style + " size: " + size);
@@ -169,10 +174,22 @@ public final class Font
 	}
 	
 	
+	private void updateFontManager()
+	{
+		final FontManager fontManager = DeviceFactory.getFontManager();
+		if (this.metricsFontManager != fontManager) {
+			this.metricsFontManager = fontManager;
+			this.height = -1;
+			this.baselinePosition = -1;
+		}
+	}
+
+
 	public int getHeight()
 	{
+		this.updateFontManager();
 		if (this.height == -1 || this.height == 0) {
-			this.height = DeviceFactory.getDevice().getFontManager().getHeight(this);
+			this.height = this.metricsFontManager.getHeight(this);
 		}
 		
 		return this.height;
@@ -181,8 +198,9 @@ public final class Font
 	
 	public int getBaselinePosition()
 	{
-		if (this.baselinePosition == -1) { 
-			this.baselinePosition = DeviceFactory.getDevice().getFontManager().getBaselinePosition(this);
+		this.updateFontManager();
+		if (this.baselinePosition == -1) {
+			this.baselinePosition = this.metricsFontManager.getBaselinePosition(this);
 		}
 		
 		return this.baselinePosition;
@@ -191,25 +209,25 @@ public final class Font
 	
 	public int charWidth(char ch)
 	{
-		return DeviceFactory.getDevice().getFontManager().charWidth(this, ch);
+		return DeviceFactory.getFontManager().charWidth(this, ch);
 	}
 
 	
 	public int charsWidth(char[] ch, int offset, int length)
 	{
-		return DeviceFactory.getDevice().getFontManager().charsWidth(this, ch, offset, length);
+		return DeviceFactory.getFontManager().charsWidth(this, ch, offset, length);
 	}
 
 
 	public int stringWidth(String str)
 	{
-		return DeviceFactory.getDevice().getFontManager().stringWidth(this, str);
+		return DeviceFactory.getFontManager().stringWidth(this, str);
 	}
 
 	
 	public int substringWidth(String str, int offset, int len)
 	{
-		return DeviceFactory.getDevice().getFontManager().substringWidth(this, str, offset, len);
+		return DeviceFactory.getFontManager().substringWidth(this, str, offset, len);
 	}
 
 

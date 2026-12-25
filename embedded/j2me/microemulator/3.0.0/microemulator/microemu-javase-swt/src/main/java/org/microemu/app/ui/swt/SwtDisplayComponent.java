@@ -230,8 +230,8 @@ public class SwtDisplayComponent implements DisplayComponent {
         final SwtGraphics gc = ((SwtDisplayGraphics) image.getGraphics()).g;
         gc.useExclusiveContext();
         try {
-            screen.paintDisplayable(gc, x, y, w, h);
-            if (!screen.isFullScreenMode()) screen.paintControls(gc);
+            screen.paintDisplayable(gc, x, y, w, h, image);
+            if (!screen.isFullScreenMode()) { screen.paintControls(gc); }
         } catch (Exception e) {
             final CommonStrings strings = CommonStrings.getInstance();
             PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);
@@ -281,8 +281,8 @@ public class SwtDisplayComponent implements DisplayComponent {
 
         final SwtGraphics gc = displayGraphics.g;
         try {
-            screen.paintDisplayable(gc, x, y, w, h);
-            if (!screen.isFullScreenMode()) screen.paintControls(gc);
+            screen.paintDisplayable(gc, x, y, w, h, image);
+            if (!screen.isFullScreenMode()) { screen.paintControls(gc); }
         } catch (Exception e) {
             final CommonStrings strings = CommonStrings.getInstance();
             PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);

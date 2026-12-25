@@ -1028,7 +1028,13 @@ public class SwtDeviceComponent extends Canvas {
 		public void run() {
 			SwtGraphics gc = new SwtGraphics(instance.getParent().getDisplay());
 			gc.setAntialias(antialiasing);
-			gc.setFont(new Font(instance.getParent().getDisplay(), name, size, style));
+			// SWT expects points. GDevelop specifies character sizes in pixels.
+            int points = this.size;
+            if (Boolean.getBoolean("allbinary.swt.pixelFonts")) {
+                final int dpi = SwtDeviceComponent.instance.getDisplay().getDPI().y;
+                points = Math.max(1, Math.round(this.size * 72.0f / dpi));
+            }
+            gc.setFont(new Font(SwtDeviceComponent.instance.getParent().getDisplay(), this.name, points, this.style));
 			font = gc.getFont();
 			gc.dispose();
 		}

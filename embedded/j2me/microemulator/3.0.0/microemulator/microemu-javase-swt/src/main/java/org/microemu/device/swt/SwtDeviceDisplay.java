@@ -312,6 +312,11 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
             
         //TWB - this is where the paint processing is called
 	public void paintDisplayable(final SwtGraphics g, final int x, final int y, final int width, final int height) {
+                this.paintDisplayable(g,x,y,width,height,this.getDisplayImage());
+        }
+
+        public void paintDisplayable(final SwtGraphics g, final int x, final int y, final int width, final int height,
+                final SwtMutableImage displayImage) {
 		final MIDletAccess ma = MIDletBridge.getMIDletAccess();
 		if (ma == null) {
 			return;
@@ -344,7 +349,7 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 //                g.setClipping(new org.eclipse.swt.graphics.Rectangle(x, y, width, height));
 
 		final Font oldf = g.getFont();
-                final SwtMutableImage displayImage = this.getDisplayImage();
+                // The off-screen renderer supplies its active frame before publication.
                 //AllBinary: one SwtDisplayGraphics is reused (reset like a new one) unless another thread is painting with it
                 final boolean reuseDisplayGraphics;
                 synchronized (this.displayGraphicsLock) {

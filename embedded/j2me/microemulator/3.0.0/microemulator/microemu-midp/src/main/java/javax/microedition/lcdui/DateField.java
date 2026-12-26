@@ -270,6 +270,8 @@ public class DateField extends Item
 }
 
 class DateCanvas extends Canvas {
+	private final Object lockObject = new Object();
+
 	Calendar cal;
 
     private int month, day, year;
@@ -381,7 +383,8 @@ class DateCanvas extends Canvas {
 	}
 
         @Override
-	public synchronized void keyPressed(int keycode) {
+	public void keyPressed(int keycode) {
+        synchronized (this.lockObject) {
         int k = getGameAction(keycode);
         
         if (k == Canvas.LEFT && this.selected > 0) {
@@ -490,10 +493,13 @@ class DateCanvas extends Canvas {
             }
             repaint();
         }
+        }
     }
 }
 
 class TimeCanvas extends Canvas {
+	private final Object lockObject = new Object();
+
 	Calendar cal;
 	private int minutes, hours;
 	private int selected;
@@ -584,7 +590,8 @@ class TimeCanvas extends Canvas {
     }
 
     @Override
-    public synchronized void keyPressed(int keycode) {
+    public void keyPressed(int keycode) {
+        synchronized (this.lockObject) {
         int k = getGameAction(keycode);
         
         if (k == Canvas.LEFT && this.selected > 0) {
@@ -621,6 +628,7 @@ class TimeCanvas extends Canvas {
                     break;
             }
             repaint();
+        }
         }
     }
 }

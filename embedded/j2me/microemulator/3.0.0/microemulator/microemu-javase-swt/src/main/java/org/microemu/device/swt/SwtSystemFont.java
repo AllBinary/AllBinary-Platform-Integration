@@ -26,11 +26,13 @@ package org.microemu.device.swt;
 
 import org.allbinary.graphics.threed.SWTJOGLProcessor;
 import org.allbinary.logic.string.StringUtil;
+import org.allbinary.thread.SynchObject;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.microemu.app.ui.swt.SwtDeviceComponent;
 
 public class SwtSystemFont implements SwtFont {
+	private final SynchObject lockObject = new SynchObject();
 
 	private String name;
 	
@@ -60,10 +62,12 @@ public class SwtSystemFont implements SwtFont {
 		this.initialized = false;
 	}
 
-	public synchronized void setAntialiasing(boolean antialiasing) {
+	public void setAntialiasing(boolean antialiasing) {
+		synchronized (this.lockObject) {
 		if (this.antialiasing != antialiasing) {
 			this.antialiasing = antialiasing;
 			this.initialized = false;
+		}
 		}
 	}
 
@@ -80,7 +84,7 @@ public class SwtSystemFont implements SwtFont {
 	};
 
 	private void checkInitialized() {
-		synchronized (this) {
+		synchronized (this.lockObject) {
 			if (this.initialized) return;
 		}
 		// A paint callback can need this same font while a worker waits for SWT.
@@ -88,7 +92,8 @@ public class SwtSystemFont implements SwtFont {
 		SwtDeviceComponent.syncExec(this.initializeFont);
 	}
 
-	private synchronized void initializeOnDisplayThread() {
+	private void initializeOnDisplayThread() {
+		synchronized (this.lockObject) {
 		if (!this.initialized) {
 			int swtStyle = 0;
 			if (this.style.indexOf("plain") != -1) {
@@ -105,6 +110,7 @@ public class SwtSystemFont implements SwtFont {
 			}
 			this.font = SwtDeviceComponent.getFont(this.name, this.size, swtStyle, this.antialiasing);
 			this.initialized = true;
+		}
 		}
 	}
 

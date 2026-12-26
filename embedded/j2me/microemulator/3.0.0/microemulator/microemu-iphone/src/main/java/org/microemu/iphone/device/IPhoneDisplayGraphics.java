@@ -52,6 +52,7 @@ import straptease.CoreGraphics;
 import straptease.CoreGraphicsConstants;
 
 public class IPhoneDisplayGraphics extends javax.microedition.lcdui.Graphics {
+	private final Object lockObject = new Object();
 
 	private Pointer<CGContext> context;
 
@@ -567,9 +568,11 @@ public class IPhoneDisplayGraphics extends javax.microedition.lcdui.Graphics {
 		throw new UnsupportedOperationException("Currently not supported on iPhone");
 	}
 
-	final synchronized void queue(Renderable renderable) {
+	final void queue(Renderable renderable) {
+		synchronized (this.lockObject) {
 		this.renderQueue.offer(renderable);
 		// flushRenderQueue();
+		}
 	}
 
 	final void flushRenderQueue() {

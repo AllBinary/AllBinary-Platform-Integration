@@ -43,10 +43,12 @@ import javax.net.ssl.TrustManagerFactory;
  * 
  */
 public class SSLContextSetup {
+	private static final Object CLASS_LOCK_OBJECT = new Object();
 	
 	private static boolean initialized = false;
 	
-	public static synchronized void setUp() {
+	public static void setUp() {
+    	synchronized (SSLContextSetup.CLASS_LOCK_OBJECT) {
     	if (SSLContextSetup.initialized) {
     		return;
     	}
@@ -77,5 +79,6 @@ public class SSLContextSetup {
 				}
         	}
         }
+    	}
     }
 }

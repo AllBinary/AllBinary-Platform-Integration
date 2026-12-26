@@ -27,11 +27,13 @@ package org.microemu.device.swt;
 import java.net.URL;
 import org.allbinary.logic.communication.log.PreLogUtil;
 import org.allbinary.string.CommonStrings;
+import org.allbinary.thread.SynchObject;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 
 public class SwtTrueTypeFont implements SwtFont {
+	private final SynchObject lockObject = new SynchObject();
 
 	private URL url;
 	
@@ -67,7 +69,8 @@ public class SwtTrueTypeFont implements SwtFont {
 		return this.font;
 	}
 
-	private synchronized void checkInitialized() {
+	private void checkInitialized() {
+		synchronized (this.lockObject) {
 		if (!this.initialized) {
 			int swtStyle = 0;
 			if (this.style.indexOf("plain") != -1) {
@@ -92,6 +95,7 @@ public class SwtTrueTypeFont implements SwtFont {
                             PreLogUtil.putOE(commonStrings.EXCEPTION, this, commonStrings.EXCEPTION, ex);
 				throw ex;
 			}
+		}
 		}
 	}
 

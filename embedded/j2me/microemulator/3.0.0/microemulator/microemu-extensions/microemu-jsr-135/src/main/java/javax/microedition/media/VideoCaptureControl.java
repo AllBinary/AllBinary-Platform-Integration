@@ -48,6 +48,7 @@ import org.microemu.device.platform.DisplayGraphicsFactory;
  * @author Rainer Burgstaller
  */
 public class VideoCaptureControl implements VideoControl {
+	private final Object lockObject = new Object();
 
 	private int m_displayWidth = 160;
 	private int m_displayHeight = 100;
@@ -232,12 +233,14 @@ public class VideoCaptureControl implements VideoControl {
 		this.doStartVideo();
 	}
 
-	private synchronized void doStartVideo() {
+	private void doStartVideo() {
+		synchronized (this.lockObject) {
 		if (this.m_started && this.m_visible && this.m_canvas != null) {
 			final DisplayComponent dc = DeviceImpl.getEmulatorContext().getDisplayComponent();
 			dc.addDisplayRepaintListener(m_displayListener);
 			this.m_repaintThread = new RepaintThread();
 			this.m_repaintThread.start();
+		}
 		}
 	}
 
@@ -246,7 +249,8 @@ public class VideoCaptureControl implements VideoControl {
 		this.doStopVideo();
 	}
 
-	private synchronized void doStopVideo() {
+	private void doStopVideo() {
+		synchronized (this.lockObject) {
 		if (this.m_repaintThread != null) {
 			this.m_repaintThread.stopRepaintThread();
 			this.m_repaintThread = null;
@@ -258,6 +262,7 @@ public class VideoCaptureControl implements VideoControl {
                         final DisplayComponent dc = DeviceImpl.getEmulatorContext().getDisplayComponent();
 			dc.removeDisplayRepaintListener(m_displayListener);
 			this.m_canvas.repaint();
+		}
 		}
 	}
 

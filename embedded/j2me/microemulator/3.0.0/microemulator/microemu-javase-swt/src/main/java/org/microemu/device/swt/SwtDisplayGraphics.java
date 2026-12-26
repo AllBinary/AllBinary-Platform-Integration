@@ -47,10 +47,13 @@ import org.microemu.device.Device;
 import org.microemu.device.DeviceFactory;
 //import org.microemu.device.DisplayGraphics;
 import org.microemu.device.MutableImage;
+import org.allbinary.thread.SynchObject;
 
 
 public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //implements DisplayGraphics 
 {
+	private static final SynchObject CLASS_LOCK_OBJECT = new SynchObject();
+
 	public SwtGraphics g;
 
 	protected MutableImage image;
@@ -139,7 +142,8 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
     private static final RGBA[] colorValues = new RGBA[COLOR_BUCKETS * COLORS_PER_BUCKET];
     private static final int[] nextColor = new int[COLOR_BUCKETS];
 
-    private static synchronized RGBA filteredColor(ImageFilter filter, int argb) {
+    private static RGBA filteredColor(ImageFilter filter, int argb) {
+        synchronized (SwtDisplayGraphics.CLASS_LOCK_OBJECT) {
         final int bucket = (argb ^ (argb >>> 7) ^ (argb >>> 15) ^ (argb >>> 23)) & (COLOR_BUCKETS - 1);
         final int first = bucket * COLORS_PER_BUCKET;
         for (int i = first; i < first + COLORS_PER_BUCKET; i++) {
@@ -155,6 +159,7 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
         colorFilters[slot] = filter;
         colorValues[slot] = result;
         return result;
+        }
     }
 
 	

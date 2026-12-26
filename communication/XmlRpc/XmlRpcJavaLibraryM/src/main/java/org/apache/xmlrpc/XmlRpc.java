@@ -93,6 +93,8 @@ import uk.co.wilson.xml.MinML;
  */
 public abstract class XmlRpc extends HandlerBase
 {
+    private final Object lockObject = new Object();
+
     /**
      * The version string used in HTTP communication.
      */
@@ -368,8 +370,9 @@ public abstract class XmlRpc extends HandlerBase
      * Parse the input stream. For each root level object, method
      * <code>objectParsed</code> is called.
      */
-    synchronized void parse(InputStream inputStream) throws Exception
+    void parse(InputStream inputStream) throws Exception
     {
+       synchronized (this.lockObject) {
        try
        {           
         // reset values (XmlRpc objects are reusable)
@@ -455,6 +458,7 @@ public abstract class XmlRpc extends HandlerBase
            throw e;
         }
         
+       }
     }
 
     /**

@@ -105,7 +105,8 @@ public class PreporcessorClassLoader extends URLClassLoader {
 	 * </ol>
 	 *
 	 */
-	protected synchronized Class loadClass(String name, boolean resolve) throws ClassNotFoundException {
+	protected Class loadClass(String name, boolean resolve) throws ClassNotFoundException {
+		synchronized (this) {
 		if (PreporcessorClassLoader.debug) {
 			this.debug("loadClass " + name);
 		}
@@ -133,6 +134,7 @@ public class PreporcessorClassLoader extends URLClassLoader {
 			resolveClass(result);
 		}
 		return result;
+		}
 	}
 	
 	/**

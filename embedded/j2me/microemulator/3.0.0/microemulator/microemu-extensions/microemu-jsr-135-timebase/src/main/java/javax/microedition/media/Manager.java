@@ -34,6 +34,7 @@ import java.util.Vector;
 
 public final class Manager
 {
+    private static final Object CLASS_LOCK_OBJECT = new Object();
 
     public static final String TONE_DEVICE_LOCATOR = "device://tone";
     static Vector vMedia = new Vector();
@@ -98,9 +99,11 @@ public final class Manager
     }
     
     
-    public synchronized static void playTone(int frequency, int time, int volume)
+    public static void playTone(int frequency, int time, int volume)
 			throws MediaException 
 	{
+		synchronized (Manager.CLASS_LOCK_OBJECT) {
+		}
 	}
 
     static void mediaDone(Object objMedia)

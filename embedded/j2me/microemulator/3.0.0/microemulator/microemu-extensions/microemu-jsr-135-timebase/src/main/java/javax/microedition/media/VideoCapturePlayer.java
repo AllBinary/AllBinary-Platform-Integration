@@ -36,6 +36,8 @@ import javax.microedition.media.control.VideoControl;
  * @author Rainer Burgstaller
  */
 public class VideoCapturePlayer implements Player {
+	private final Object lockObject = new Object();
+
 	ArrayList m_listeners = new ArrayList();
 	private int m_state = UNREALIZED;
 	private VideoCaptureControl m_videoControl;
@@ -45,17 +47,22 @@ public class VideoCapturePlayer implements Player {
 		m_locator = locator;
 	}
 
-	public synchronized void addPlayerListener(PlayerListener playerListener) {
+	public void addPlayerListener(PlayerListener playerListener) {
+		synchronized (this.lockObject) {
 		this.m_listeners.add(playerListener);
+		}
 	}
 
-	public synchronized void close() {
+	public void close() {
+		synchronized (this.lockObject) {
 		this.deallocate();
 		this.m_state = CLOSED;
 		this.notifyListeners(PlayerListener.CLOSED, null);
+		}
 	}
 
-	public synchronized void deallocate() {
+	public void deallocate() {
+		synchronized (this.lockObject) {
 		if (this.m_state == STARTED) {
 			try {
 				this.stop();
@@ -68,6 +75,7 @@ public class VideoCapturePlayer implements Player {
 			this.m_state = REALIZED;
 		} else if (this.m_state == REALIZED) {
 			this.m_state = UNREALIZED;
+		}
 		}
 	}
 
@@ -86,11 +94,14 @@ public class VideoCapturePlayer implements Player {
 		return TIME_UNKNOWN;
 	}
 
-	public synchronized int getState() {
+	public int getState() {
+		synchronized (this.lockObject) {
 		return this.m_state;
+		}
 	}
 
-	public synchronized void prefetch() throws MediaException {
+	public void prefetch() throws MediaException {
+		synchronized (this.lockObject) {
 		this.ensureNotClosed();
 		if (this.m_state == UNREALIZED) {
 			this.realize();
@@ -99,24 +110,31 @@ public class VideoCapturePlayer implements Player {
 			return;
 		}
 		this.m_state = PREFETCHED;
-	}
-
-	private synchronized void ensureNotClosed() {
-		if (this.m_state == CLOSED) {
-			throw new IllegalStateException("Cannot call method on a closed player.");
 		}
 	}
 
-	public synchronized void realize() throws MediaException {
+	private void ensureNotClosed() {
+		synchronized (this.lockObject) {
+		if (this.m_state == CLOSED) {
+			throw new IllegalStateException("Cannot call method on a closed player.");
+		}
+		}
+	}
+
+	public void realize() throws MediaException {
+		synchronized (this.lockObject) {
 		this.ensureNotClosed();
 		if (this.m_state >= REALIZED) {
 			return;
 		}
 		this.m_state = REALIZED;
+		}
 	}
 
-	public synchronized void removePlayerListener(PlayerListener playerListener) {
+	public void removePlayerListener(PlayerListener playerListener) {
+		synchronized (this.lockObject) {
 		this.m_listeners.remove(playerListener);
+		}
 	}
 
 	public void setLoopCount(int count) {
@@ -127,7 +145,8 @@ public class VideoCapturePlayer implements Player {
 		throw new MediaException("Seeking is not supported by video capture player");
 	}
 
-	public synchronized void start() throws MediaException {
+	public void start() throws MediaException {
+		synchronized (this.lockObject) {
 		this.ensureNotClosed();
 		if (this.m_state > PREFETCHED) {
 			this.prefetch();
@@ -140,15 +159,19 @@ public class VideoCapturePlayer implements Player {
 		if (this.m_videoControl != null) {
 			this.m_videoControl.startVideo();
 		}
-	}
-
-	private synchronized void notifyListeners(String event, Object eventData) {
-		for (int i = 0; i < this.m_listeners.size(); i++) {
-			((PlayerListener) this.m_listeners.get(i)).playerUpdate(this, event, eventData);
 		}
 	}
 
-	public synchronized void stop() throws MediaException {
+	private void notifyListeners(String event, Object eventData) {
+		synchronized (this.lockObject) {
+		for (int i = 0; i < this.m_listeners.size(); i++) {
+			((PlayerListener) this.m_listeners.get(i)).playerUpdate(this, event, eventData);
+		}
+		}
+	}
+
+	public void stop() throws MediaException {
+		synchronized (this.lockObject) {
 		this.ensureNotClosed();
 		if (this.m_state <= REALIZED) {
 			throw new IllegalStateException("Cannot stop an unrealized player.");
@@ -161,6 +184,7 @@ public class VideoCapturePlayer implements Player {
 			this.m_videoControl.stopVideo();
 		}
 		this.notifyListeners(PlayerListener.STOPPED, new Long(0));
+		}
 	}
 
 	public Control getControl(String controlType) {
@@ -171,11 +195,13 @@ public class VideoCapturePlayer implements Player {
 		return null;
 	}
 
-	private synchronized Control getVideoControl() {
+	private Control getVideoControl() {
+		synchronized (this.lockObject) {
 		if (this.m_videoControl == null) {
 			this.m_videoControl = new VideoCaptureControl(this, this.m_locator);
 		}
 		return this.m_videoControl;
+		}
 	}
 
 	public Control[] getControls() {

@@ -22,6 +22,7 @@ import org.allbinary.input.event.VirtualKeyboardEventHandler;
 import org.allbinary.logic.communication.log.LogUtil;
 import org.allbinary.logic.string.StringUtil;
 import org.allbinary.logic.util.visitor.Visitor;
+import org.allbinary.thread.SynchObject;
 import org.allbinary.time.TimeDelayHelper;
 
 /**
@@ -31,6 +32,8 @@ import org.allbinary.time.TimeDelayHelper;
 
 public class TextFieldItem extends TextItem implements UpdateMyFontInterface
 {
+    private final SynchObject lockObject = new SynchObject();
+
     protected final LogUtil logUtil = LogUtil.getInstance();
 
     private final FontDebugFactory fontDebugFactory = FontDebugFactory.getInstance();
@@ -101,11 +104,13 @@ public class TextFieldItem extends TextItem implements UpdateMyFontInterface
         return this.stringComponent.getText();
     }
 
-    public synchronized void setString(final String string)
+    public void setString(final String string)
     {
+        synchronized (this.lockObject) {
         if (string.length() < this.maxSize) {
             this.position = Math.min(this.position,string.length());
             this.stringComponent.setText(string);
+        }
         }
     }
 
@@ -115,11 +120,13 @@ public class TextFieldItem extends TextItem implements UpdateMyFontInterface
         this.caretVisible = caretVisible;
     }
 
-    private synchronized int getCharPositionX(final Graphics graphics)
+    private int getCharPositionX(final Graphics graphics)
     {
+        synchronized (this.lockObject) {
         //return graphics.getFont().stringWidth(this.stringComponent.getText().substring(0, this.getCaretPosition()));
         return this.stringComponent.getCharPositionX(this.getCaretPosition());
         //return positionX;
+        }
     }
 
     private int getCharPositionY()

@@ -32,6 +32,7 @@ package org.microemu.app.util;
  * @author vlads
  */
 public class RuntimeDetect {
+	private static final Object CLASS_LOCK_OBJECT = new Object();
 
 	private static boolean java13 = false;
 
@@ -43,7 +44,8 @@ public class RuntimeDetect {
 
 	private static boolean runtimeDetected = false;
 
-	private static synchronized void detect() {
+	private static void detect() {
+		synchronized (RuntimeDetect.CLASS_LOCK_OBJECT) {
 		if (runtimeDetected) {
 			return;
 		}
@@ -52,15 +54,18 @@ public class RuntimeDetect {
 			RuntimeDetect.detectEclipse();
 		}
 		runtimeDetected = true;
+		}
 	}
 
-	private static synchronized boolean detectJava14() {
+	private static boolean detectJava14() {
+		synchronized (RuntimeDetect.CLASS_LOCK_OBJECT) {
 		try {
 			Class.forName("java.lang.StackTraceElement");
 			RuntimeDetect.java14 = true;
 		} catch (Throwable ignore) {
 		}
 		return RuntimeDetect.java14;
+		}
 	}
 
 	private static boolean detectJava15() {

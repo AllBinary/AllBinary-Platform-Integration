@@ -119,8 +119,9 @@ public class XmlRpcClientLite extends XmlRpcClient
      * @throws IOException
      */
     @Override
-    synchronized XmlRpcClient.Worker getWorker(boolean async) throws IOException
+    XmlRpcClient.Worker getWorker(boolean async) throws IOException
     {
+        synchronized (this.lockObject) {
         try
         {
             XmlRpcClient.Worker w = (XmlRpcClient.Worker) this.pool.pop();
@@ -149,6 +150,7 @@ public class XmlRpcClientLite extends XmlRpcClient
                 return new LiteWorker();
             }
             throw new IOException("XML-RPC System overload");
+        }
         }
     }
 

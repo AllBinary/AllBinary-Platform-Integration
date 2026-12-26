@@ -53,6 +53,7 @@ import org.allbinary.logic.java.exception.ExceptionUtil;
  */
 @SuppressWarnings("rawtypes")
 public class SWT_AWT {
+	private static final Object CLASS_LOCK_OBJECT = new Object();
 
 	/**
 	 * The name of the embedded Frame class. The default class name
@@ -70,7 +71,8 @@ static boolean loaded, swingInitialized;
 
 static native final long /*int*/ getAWTHandle (Canvas canvas);
 
-static synchronized void loadLibrary () {
+static void loadLibrary () {
+	synchronized (SWT_AWT.CLASS_LOCK_OBJECT) {
 	if (loaded) return;
 	loaded = true;
 	Toolkit.getDefaultToolkit();
@@ -84,9 +86,11 @@ static synchronized void loadLibrary () {
 		System.loadLibrary("jawt");
 	} catch (Throwable e) {final String message = ExceptionUtil.getInstance().getStackTrace(e); System.out.println("Exception in SWT: " + message);}
 	Library.loadLibrary("swt-awt");
+	}
 }
 
-static synchronized void initializeSwing() {
+static void initializeSwing() {
+	synchronized (SWT_AWT.CLASS_LOCK_OBJECT) {
 	if (swingInitialized) return;
 	swingInitialized = true;
 	try {
@@ -97,6 +101,7 @@ static synchronized void initializeSwing() {
 		Method method = clazz.getMethod("getDefaults", emptyClass);
 		if (method != null) method.invoke(clazz, emptyObject);
 	} catch (Throwable e) {final String message = ExceptionUtil.getInstance().getStackTrace(e); System.out.println("Exception in SWT: " + message);}
+	}
 }
 
 /**

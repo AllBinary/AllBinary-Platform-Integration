@@ -29,6 +29,8 @@ package com.nokia.mid.sound;
 
 public class Sound 
 {
+	private final Object lockObject = new Object();
+
 	public static final int SOUND_PLAYING = 0;
 	public static final int SOUND_STOPPED = 1;
 	public static final int SOUND_UNINITIALIZED = 3;
@@ -85,8 +87,10 @@ public class Sound
     }
     
     
-    public synchronized void play(int loop) 
+    public void play(int loop) 
     {        
+        synchronized (this.lockObject) {
+        }
     }
     
     

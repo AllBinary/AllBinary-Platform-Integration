@@ -18,6 +18,8 @@ import org.allbinary.logic.string.StringMaker;
 
 public class EmuThreadPool
 {
+    protected final Object lockObject = new Object();
+
     //protected final LogUtil logUtil = LogUtil.getInstance();
 
     //protected final CommonStrings commonStrings = CommonStrings.getInstance();
@@ -50,8 +52,9 @@ public class EmuThreadPool
         }
     }
 
-    public synchronized void runTask(Runnable task)
+    public void runTask(Runnable task)
     {
+        synchronized (this.lockObject) {
         if (!this.isAlive)
         {
             this.init();
@@ -64,41 +67,46 @@ public class EmuThreadPool
             //PreLogUtil.put("Add: ").append(task, this, "runTask");
 
             this.taskQueue.add(task);
-            notify();
+            this.lockObject.notify();
+        }
         }
     }
 
-    protected synchronized Runnable getTask()
+    protected Runnable getTask()
             throws InterruptedException
     {
+        synchronized (this.lockObject) {
         while (this.taskQueue.size() == 0)
         {
             if (!this.isAlive)
             {
                 return null;
             }
-            this.wait();
+            this.lockObject.wait();
         }
         return (Runnable) this.taskQueue.remove(0);
+        }
     }
 
-    public synchronized void close()
+    public void close()
     {
+        synchronized (this.lockObject) {
         if (this.isAlive)
         {
             this.isAlive = false;
             this.taskQueue.clear();
             //interrupt();
         }
+        }
     }
 
     public void join()
     {
 
-        synchronized (this)
+        synchronized (this.lockObject)
         {
             this.isAlive = false;
-            notifyAll();
+            this.lockObject.notifyAll();
         }
 
         /*

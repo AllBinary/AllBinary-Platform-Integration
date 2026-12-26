@@ -24,11 +24,10 @@
  
 package org.microemu.device.swt;
 
-import org.eclipse.swt.graphics.Color;
+import org.microemu.device.impl.Color;
 //import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.RGBA;
 import org.microemu.app.ui.swt.ImageFilter;
-import org.microemu.app.ui.swt.SwtDeviceComponent;
 import org.microemu.device.DeviceFactory;
 
 
@@ -45,72 +44,31 @@ public final class RGBImageFilter implements ImageFilter
         return RGBImageFilter.instance;
     }
     
-  private final double Rr, Rg, Rb;
-  private final Color backgroundColor;
-  private final Color foregroundColor;
-  
+    private final Color backgroundColor;
+    private final Color foregroundColor;
+    // Desktop color tools can require unmodified source channels before sprite tinting.
+    private final boolean fullColor = Boolean.getBoolean("allbinary.swt.fullColor");
 
-  private RGBImageFilter()
-	{
-    this.backgroundColor = SwtDeviceComponent.getColor(new RGBA(
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getBackgroundColor().getRed(),
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getBackgroundColor().getGreen(),
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getBackgroundColor().getBlue(), 255));
-    this.foregroundColor = SwtDeviceComponent.getColor(new RGBA(
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getForegroundColor().getRed(),
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getForegroundColor().getGreen(),
-    		((SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay()).getForegroundColor().getBlue(), 255));
-    Rr = this.foregroundColor.getRed() - this.backgroundColor.getRed();
-    Rg = this.foregroundColor.getGreen() - this.backgroundColor.getGreen();
-    Rb = this.foregroundColor.getBlue() - this.backgroundColor.getBlue();
-  }
-
-
-//  public RGB filterRGB (int x, int y, RGB rgb)
-//	{
-//    int r, g, b;
-//
-//    if (Rr > 0) {
-//      r = (int) (rgb.red * Rr) / 255 + backgroundColor.getRed();
-//    } else {
-//      r = (int) (rgb.red * -Rr) / 255 + foregroundColor.getRed();
-//    }
-//    if (Rr > 0) {
-//      g = (int) (rgb.green * Rg) / 255 + backgroundColor.getGreen();
-//    } else {
-//      g = (int) (rgb.green * -Rg) / 255 + foregroundColor.getGreen();
-//    }
-//    if (Rr > 0) {
-//      b = (int) (rgb.blue * Rb) / 255 + backgroundColor.getBlue();
-//    } else {
-//      b = (int) (rgb.blue * -Rb) / 255 + foregroundColor.getBlue();
-//    }
-//
-//    return new RGB(r, g, b);
-//  }
-
-  //TWB - Required SWT 4.5
-  public RGBA filterRGB (int x, int y, RGBA rgb)
-	{
-    int r, g, b;
-
-    if (this.Rr > 0) {
-      r = (int) (rgb.rgb.red * Rr) / 255 + this.backgroundColor.getRed();
-    } else {
-      r = (int) (rgb.rgb.red * -Rr) / 255 + this.foregroundColor.getRed();
-    }
-    if (Rr > 0) {
-      g = (int) (rgb.rgb.green * Rg) / 255 + this.backgroundColor.getGreen();
-    } else {
-      g = (int) (rgb.rgb.green * -Rg) / 255 + this.foregroundColor.getGreen();
-    }
-    if (Rr > 0) {
-      b = (int) (rgb.rgb.blue * Rb) / 255 + this.backgroundColor.getBlue();
-    } else {
-      b = (int) (rgb.rgb.blue * -Rb) / 255 + this.foregroundColor.getBlue();
+    private RGBImageFilter() {
+        // Class initialization can run on the repaint worker while SWT waits for this filter.
+        // The device palette already exposes the channels without any SWT resource allocation.
+        final SwtDeviceDisplay display = (SwtDeviceDisplay) DeviceFactory.getDevice().getDeviceDisplay();
+        this.backgroundColor = display.getBackgroundColor();
+        this.foregroundColor = display.getForegroundColor();
     }
 
-    return new RGBA(r, g, b, rgb.alpha);
-  }
+    private static int channel(final int value, final int background, final int foreground) {
+        return Math.min(background,foreground) + value * Math.abs(foreground-background) / 255;
+    }
 
+    @Override
+    public RGBA filterRGB(final int x, final int y, final RGBA rgb) {
+        if (this.fullColor) {
+            return new RGBA(rgb.rgb.red,rgb.rgb.green,rgb.rgb.blue,rgb.alpha);
+        }
+        final int red = RGBImageFilter.channel(rgb.rgb.red,this.backgroundColor.getRed(),this.foregroundColor.getRed());
+        final int green = RGBImageFilter.channel(rgb.rgb.green,this.backgroundColor.getGreen(),this.foregroundColor.getGreen());
+        final int blue = RGBImageFilter.channel(rgb.rgb.blue,this.backgroundColor.getBlue(),this.foregroundColor.getBlue());
+        return new RGBA(red,green,blue,rgb.alpha);
+    }
 }

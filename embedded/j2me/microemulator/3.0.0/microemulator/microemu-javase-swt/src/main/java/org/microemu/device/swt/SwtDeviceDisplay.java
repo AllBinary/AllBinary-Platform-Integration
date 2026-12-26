@@ -49,6 +49,7 @@ import org.allbinary.graphics.threed.SWTJOGLProcessor;
 
 import org.allbinary.logic.communication.log.LogUtil;
 import org.allbinary.logic.string.StringMaker;
+import org.allbinary.thread.SynchObject;
 
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.widgets.Display;
@@ -78,6 +79,8 @@ import org.microemu.device.impl.Shape;
 import org.microemu.device.impl.SoftButton;
 
 public class SwtDeviceDisplay extends DeviceDisplayImpl {
+    private final SynchObject lockObject = new SynchObject();
+
     protected final LogUtil logUtil = LogUtil.getInstance();
     private final Hashtable<String, SwtImmutableImage> systemImages =
         new Hashtable<String, SwtImmutableImage>();
@@ -267,12 +270,14 @@ public class SwtDeviceDisplay extends DeviceDisplayImpl {
 	private Color rgbaBackgroundColor;
 	private RGBA backgroundColorRGBA;
 
-	private synchronized RGBA getBackgroundColorRGBA() {
+	private RGBA getBackgroundColorRGBA() {
+		synchronized (this.lockObject) {
 		if (this.backgroundColorRGBA == null || this.rgbaBackgroundColor != this.backgroundColor) {
 			this.backgroundColorRGBA = new RGBA(this.backgroundColor.getRed(), this.backgroundColor.getGreen(), this.backgroundColor.getBlue(), 255);
 			this.rgbaBackgroundColor = this.backgroundColor;
 		}
 		return this.backgroundColorRGBA;
+		}
 	}
 
 	public void paintControls(SwtGraphics g) {

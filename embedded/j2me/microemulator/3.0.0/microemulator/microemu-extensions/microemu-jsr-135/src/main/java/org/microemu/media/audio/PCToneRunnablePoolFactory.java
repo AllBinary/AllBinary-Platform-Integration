@@ -33,6 +33,8 @@ import javax.sound.sampled.SourceDataLine;
 
 public class PCToneRunnablePoolFactory
 {
+   private static final Object CLASS_LOCK_OBJECT = new Object();
+
    private static Stack pcToneRunnableStack = new Stack();
 
    private PCToneRunnablePoolFactory()
@@ -40,12 +42,13 @@ public class PCToneRunnablePoolFactory
       
    }
    
-   public static synchronized PCToneRunnable getInstance(
+   public static PCToneRunnable getInstance(
       SourceDataLine sourceDataLine,
       AudioInputStream audioInputStream,
       AudioFormat audioFormat,
       int size) throws Exception
    {
+      synchronized (PCToneRunnablePoolFactory.CLASS_LOCK_OBJECT) {
 
       try
       {
@@ -67,11 +70,14 @@ public class PCToneRunnablePoolFactory
             audioFormat,
             size);
       }
+      }
    }
    
-   public static synchronized void push(PCToneRunnable pcToneRunnable)
+   public static void push(PCToneRunnable pcToneRunnable)
    {
+     synchronized (PCToneRunnablePoolFactory.CLASS_LOCK_OBJECT) {
      PCToneRunnablePoolFactory.pcToneRunnableStack.push(pcToneRunnable); 
+     }
    }
 
 }

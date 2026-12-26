@@ -33,6 +33,7 @@ import org.microemu.media.RunnableInterface;
 
 class PCToneRunnable extends PCToneHelper implements RunnableInterface
 {
+   private final Object lockObject = new Object();
 
    public PCToneRunnable(
       SourceDataLine sourceDataLine,
@@ -63,14 +64,18 @@ class PCToneRunnable extends PCToneHelper implements RunnableInterface
    
    private boolean running;
    
-   public synchronized boolean isRunning()
+   public boolean isRunning()
    {
+      synchronized (this.lockObject) {
       return this.running;
+      }
    }
    
-   public synchronized void setRunning(boolean running)
+   public void setRunning(boolean running)
    {
+      synchronized (this.lockObject) {
       this.running = running;
+      }
    }
    
    public void run()

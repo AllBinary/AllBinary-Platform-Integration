@@ -30,6 +30,7 @@ import org.eclipse.swt.events.*;
  */
 //@Deprecated
 public class AnimatedProgress extends Canvas {
+	private final Object lockObject = new Object();
 
 	static final int SLEEP = 70;
 	static final int DEFAULT_WIDTH = 160;
@@ -106,11 +107,13 @@ private static int checkStyle (int style) {
  *    <li>ERROR_THREAD_INVALID_ACCESS - if not called from the thread that created the receiver</li>
  * </ul>
  */
-public synchronized void clear(){
+public void clear(){
+	synchronized (this.lockObject) {
 	checkWidget();
 	if (this.active) stop();
 	this.showStripes = false;
 	redraw();
+	}
 }
 @Override
 public Point computeSize(int wHint, int hHint, boolean changed) {
@@ -196,7 +199,8 @@ void paintStripes(GC gc) {
 *    <li>ERROR_THREAD_INVALID_ACCESS - if not called from the thread that created the receiver</li>
 * </ul>
 */
-public synchronized void start() {
+public void start() {
+	synchronized (this.lockObject) {
 	checkWidget();
 	if (this.active) return;
 
@@ -215,12 +219,15 @@ public synchronized void start() {
 		}
 	};
 	display.timerExec (SLEEP, timer [0]);
+	}
 }
 /**
 * Stop the animation.   Freeze the presentation at its current appearance.
 */
-public synchronized void stop() {
+public void stop() {
+	synchronized (this.lockObject) {
 	//checkWidget();
 	active = false;
+	}
 }
 }

@@ -94,11 +94,13 @@ public abstract class Device implements Drawable {
 /*
 * TEMPORARY CODE.
 */
-static synchronized Device getDevice () {
+static Device getDevice () {
+	synchronized (Device.class) {
 	if (DeviceFinder != null) DeviceFinder.run();
 	Device device = CurrentDevice;	
 	CurrentDevice = null;
 	return device;
+	}
 }
 
 /**

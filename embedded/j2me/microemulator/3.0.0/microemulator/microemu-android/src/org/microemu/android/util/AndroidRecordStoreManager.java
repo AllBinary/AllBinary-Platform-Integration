@@ -47,8 +47,10 @@ import org.microemu.util.RecordStoreImpl;
 
 import android.app.Activity;
 import android.content.Context;
+import org.allbinary.thread.SynchObject;
 
 public class AndroidRecordStoreManager implements RecordStoreManager {
+	private final SynchObject lockObject = new SynchObject();
 
 	private final static String RECORD_STORE_HEADER_SUFFIX = ".rsh";
 	
@@ -73,8 +75,9 @@ public class AndroidRecordStoreManager implements RecordStoreManager {
 		return "Android record store";
 	}
 	
-	private synchronized void initializeIfNecessary()
+	private void initializeIfNecessary()
 	{
+		synchronized (this.lockObject) {
 		if (this.recordStores == null) {
 			this.recordStores = new ConcurrentHashMap<String, Object>();
 			String[] list = this.activity.fileList();
@@ -87,6 +90,7 @@ public class AndroidRecordStoreManager implements RecordStoreManager {
 					}
 				}
 			}
+		}
 		}
 	}
 
@@ -216,9 +220,10 @@ public class AndroidRecordStoreManager implements RecordStoreManager {
 		}
 	}
 
-	private synchronized void deleteFromDisk(RecordStoreImpl recordStore, int recordId)
+	private void deleteFromDisk(RecordStoreImpl recordStore, int recordId)
 			throws RecordStoreException 
 	{
+		synchronized (this.lockObject) {
 		try {
 			DataOutputStream dos = new DataOutputStream(
 					this.activity.openFileOutput(getHeaderFileName(recordStore.getName()), Context.MODE_PRIVATE));
@@ -230,14 +235,16 @@ public class AndroidRecordStoreManager implements RecordStoreManager {
 		}
 		
 		this.activity.deleteFile(getRecordFileName(recordStore.getName(), recordId));
+		}
 	}
 
 	/**
 	 * @param recordId -1 for storing only header
 	 */
-	private synchronized void saveToDisk(RecordStoreImpl recordStore, int recordId)
+	private void saveToDisk(RecordStoreImpl recordStore, int recordId)
 			throws RecordStoreException 
 	{
+		synchronized (this.lockObject) {
 		try {
 			DataOutputStream dos = new DataOutputStream(
 					this.activity.openFileOutput(getHeaderFileName(recordStore.getName()), Context.MODE_PRIVATE));
@@ -258,6 +265,7 @@ public class AndroidRecordStoreManager implements RecordStoreManager {
 				Logger.error("RecordStore.saveToDisk: ERROR writting object to " + getRecordFileName(recordStore.getName(), recordId), e);
 				throw new RecordStoreException(e.getMessage());
 			}
+		}
 		}
 	}
 

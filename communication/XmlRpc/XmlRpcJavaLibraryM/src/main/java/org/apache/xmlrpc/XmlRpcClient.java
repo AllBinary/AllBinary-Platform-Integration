@@ -89,6 +89,8 @@ import org.allbinary.util.ABHashtable;
  */
 public class XmlRpcClient implements XmlRpcHandler
 {
+    protected final Object lockObject = new Object();
+
     protected final LogUtil logUtil = LogUtil.getInstance();
 
     protected URL url;
@@ -252,8 +254,9 @@ public class XmlRpcClient implements XmlRpcHandler
      * @return
      * @throws IOException
      */
-    synchronized Worker getWorker(boolean async) throws IOException
+    Worker getWorker(boolean async) throws IOException
     {
+        synchronized (this.lockObject) {
         try
         {
             final int size = this.pool.size();
@@ -285,6 +288,7 @@ public class XmlRpcClient implements XmlRpcHandler
             }
             return w;
         }
+        }
     }
 
     public Worker addWorker(final boolean async) {
@@ -304,8 +308,9 @@ public class XmlRpcClient implements XmlRpcHandler
 
      * garbage collected
      */
-    synchronized void releaseWorker(Worker w, boolean async)
+    void releaseWorker(Worker w, boolean async)
     {
+                synchronized (this.lockObject) {
                 w.result = new Object();
 
         if (this.pool.size() < 20 && !w.fault)
@@ -320,6 +325,7 @@ public class XmlRpcClient implements XmlRpcHandler
         {
             this.workers -= 1;
         }
+                }
     }
 
     

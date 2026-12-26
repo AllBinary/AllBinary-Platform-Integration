@@ -41,6 +41,7 @@ import org.microemu.util.ThreadUtils;
  * @author vlads
  */
 public class MIDletThread extends Thread {
+	private static final Object CLASS_LOCK_OBJECT = new Object();
 
 	public static int graceTerminationPeriod = 5000;
 	
@@ -56,8 +57,10 @@ public class MIDletThread extends Thread {
     
     private String callLocation;
     
-    private static synchronized int nextThreadNum() {
+    private static int nextThreadNum() {
+    	synchronized (MIDletThread.CLASS_LOCK_OBJECT) {
     	return MIDletThread.threadInitNumber++;
+    	}
     }
     
 	public MIDletThread() {

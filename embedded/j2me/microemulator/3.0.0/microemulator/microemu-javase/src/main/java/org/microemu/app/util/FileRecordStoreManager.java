@@ -59,6 +59,7 @@ import org.microemu.util.ExtendedRecordListener;
 import org.microemu.util.RecordStoreImpl;
 
 public class FileRecordStoreManager implements RecordStoreManager {
+	private final Object lockObject = new Object();
 
 	private final static String RECORD_STORE_SUFFIX = ".rms";
 
@@ -304,8 +305,9 @@ public class FileRecordStoreManager implements RecordStoreManager {
 		}
 	}
 
-	private synchronized void saveToDiskSecure(final File recordStoreFile, final RecordStoreImpl recordStore)
+	private void saveToDiskSecure(final File recordStoreFile, final RecordStoreImpl recordStore)
 			throws RecordStoreException {
+		synchronized (this.lockObject) {
 		if (!recordStoreFile.getParentFile().exists()) {
 			if (!recordStoreFile.getParentFile().mkdirs()) {
 				throw new RecordStoreException("Unable to create recordStore directory");
@@ -322,6 +324,7 @@ public class FileRecordStoreManager implements RecordStoreManager {
 		} catch (IOException e) {
 			Logger.error("RecordStore.saveToDisk: ERROR writting object to " + recordStoreFile.getName(), e);
 			throw new RecordStoreException(e.getMessage());
+		}
 		}
 	}
 

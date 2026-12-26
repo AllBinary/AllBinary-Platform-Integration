@@ -34,8 +34,10 @@ import java.io.IOException;
 import java.net.URL;
 
 import org.microemu.log.Logger;
+import org.allbinary.thread.SynchObject;
 
 public class J2SETrueTypeFont implements J2SEFont {
+	private final SynchObject lockObject = new SynchObject();
 
 	private final static Graphics2D graphics = (Graphics2D) new BufferedImage(1, 1,
 			BufferedImage.TYPE_INT_ARGB).getGraphics();
@@ -104,7 +106,8 @@ public class J2SETrueTypeFont implements J2SEFont {
 		return this.fontMetrics.getFont();
 	}
 
-	private synchronized void checkInitialized() {
+	private void checkInitialized() {
+		synchronized (this.lockObject) {
 		if (!this.initialized) {
 			int awtStyle = 0;
 			if (this.style.indexOf("plain") != -1) {
@@ -134,6 +137,7 @@ public class J2SETrueTypeFont implements J2SEFont {
 			} catch (IOException ex) {
 				Logger.error(ex);
 			}
+		}
 		}
 	}
 

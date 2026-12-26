@@ -37,6 +37,8 @@ import joc.Selector;
 import obc.NSObject;
 
 public final class ThreadDispatcher {
+	private static final Object CLASS_LOCK_OBJECT = new Object();
+
 	private static BlockingQueue<RunnableWrapper> queue=new LinkedBlockingQueue<RunnableWrapper>();
 	private static Thread dispatchThread = new Thread() {
 		@Override
@@ -67,7 +69,8 @@ public final class ThreadDispatcher {
 		dispatchThread.start();
 	}
 
-	public static final synchronized void dispatchOnMainThread(Runnable runnable, boolean waitOnFinish){
+	public static final void dispatchOnMainThread(Runnable runnable, boolean waitOnFinish){
+		synchronized (ThreadDispatcher.CLASS_LOCK_OBJECT) {
 		RunnableWrapper wrapper=new ThreadDispatcher.RunnableWrapper(runnable);
 		
 		synchronized (wrapper) {
@@ -85,6 +88,7 @@ public final class ThreadDispatcher {
 					throw new RuntimeException(e);
 				}
 			}
+		}
 		}
 	}
 	

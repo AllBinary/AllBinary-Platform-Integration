@@ -34,6 +34,8 @@ import javax.microedition.media.TimeBase;
 //microemu-jsr-135-no-javax:3.0.0
 public abstract class BasicPlayer implements Player
 {
+   protected final Object lockObject = new Object();
+
    public static String CONTROL_TYPE = "ToneControl";
    
    private int state;
@@ -50,9 +52,11 @@ public abstract class BasicPlayer implements Player
       this.setState(Player.UNREALIZED);
    }
 
-   public synchronized void addPlayerListener(PlayerListener playerListener)
+   public void addPlayerListener(PlayerListener playerListener)
    {
+      synchronized (this.lockObject) {
       this.getListenersVector().add(playerListener);
+      }
    }
 
    public void removePlayerListener(PlayerListener playerListener)
@@ -74,9 +78,11 @@ public abstract class BasicPlayer implements Player
       return this.state;
    }
 
-   public synchronized void setState(int state)
+   public void setState(int state)
    {
+      synchronized (this.lockObject) {
       this.state = state;
+      }
    }
 
    public long getDuration()
@@ -94,9 +100,11 @@ public abstract class BasicPlayer implements Player
       return this.timeBase;
    }
    
-   public synchronized void setTimeBase(TimeBase timeBase)
+   public void setTimeBase(TimeBase timeBase)
    {
+      synchronized (this.lockObject) {
       this.timeBase = timeBase;
+      }
    }
    
    public void deallocate()
@@ -111,9 +119,11 @@ public abstract class BasicPlayer implements Player
    {
    }
       
-   public synchronized void setLoopCount(int count)
+   public void setLoopCount(int count)
    {
+      synchronized (this.lockObject) {
       this.loopCount = count;
+      }
    }
    
    protected int getLoopCount()
@@ -121,9 +131,11 @@ public abstract class BasicPlayer implements Player
       return this.loopCount;
    }
 
-   public synchronized long setMediaTime(long now) throws MediaException
+   public long setMediaTime(long now) throws MediaException
    {
+      synchronized (this.lockObject) {
       return 0;
+      }
    }
 
    protected Vector getListenersVector()
@@ -131,19 +143,25 @@ public abstract class BasicPlayer implements Player
       return this.listenersVector;
    }
 
-   protected synchronized void setListenersVector(Vector listenersVector)
+   protected void setListenersVector(Vector listenersVector)
    {
+      synchronized (this.lockObject) {
       this.listenersVector = listenersVector;
+      }
    }
    
-   public synchronized void start() throws MediaException
+   public void start() throws MediaException
    {
+      synchronized (this.lockObject) {
       this.setState(Player.STARTED);
+      }
    }
    
-   public synchronized void stop() throws MediaException
+   public void stop() throws MediaException
    {
+      synchronized (this.lockObject) {
       this.setState(Player.PREFETCHED);
+      }
    }
 }
 

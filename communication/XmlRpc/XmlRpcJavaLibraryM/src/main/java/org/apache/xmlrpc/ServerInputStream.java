@@ -66,6 +66,8 @@ import java.io.InputStream;
  */
 class ServerInputStream extends InputStream
 {
+        private final Object lockObject = new Object();
+
     // bytes remaining to be read from the input stream. This is
     // initialized from CONTENT_LENGTH (or getContentLength()).
     // This is used in order to correctly return a -1 when all the
@@ -191,10 +193,12 @@ class ServerInputStream extends InputStream
      * @throws IOException
      */
     @Override
-    public synchronized void reset() throws IOException
+    public void reset() throws IOException
     {
+        synchronized (this.lockObject) {
         this.inputStream.reset();
         this.available = this.markedAvailable;
+        }
     }
 
     /**

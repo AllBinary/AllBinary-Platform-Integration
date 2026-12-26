@@ -69,8 +69,9 @@ public class PCTonePlayer extends BasicPlayer
       return null;
    }
    
-   public synchronized void start() throws MediaException
+   public void start() throws MediaException
    {
+      synchronized (this.lockObject) {
       try
       {
          new Thread(this).start();
@@ -80,10 +81,12 @@ public class PCTonePlayer extends BasicPlayer
       {
          e.printStackTrace();
       }
+      }
    }
    
-   public synchronized void stop() throws MediaException
+   public void stop() throws MediaException
    {
+      synchronized (this.lockObject) {
       try
       {
          this.setRunning(false);
@@ -91,6 +94,7 @@ public class PCTonePlayer extends BasicPlayer
       catch(Exception e)
       {
          e.printStackTrace();
+      }
       }
    }
    

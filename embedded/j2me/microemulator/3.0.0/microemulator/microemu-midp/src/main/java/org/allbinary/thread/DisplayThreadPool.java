@@ -36,12 +36,14 @@ public class DisplayThreadPool extends EmuThreadPool
     }
 
     @Override
-    public synchronized void runTask(Runnable task)
+    public void runTask(Runnable task)
     {
+        synchronized (this.lockObject) {
         //System.out.println(new StringMaker().append(this).append(START_LABEL).append(task).append(System.currentTimeMillis()).toString());
         //logUtil.putF(new StringMaker().append(CommonLabels.getInstance().START_LABEL).append(task).toString(), this, "runTask");
 
         super.runTask(task);
+        }
     }
 
     //private final String START_LABEL = "runTask";

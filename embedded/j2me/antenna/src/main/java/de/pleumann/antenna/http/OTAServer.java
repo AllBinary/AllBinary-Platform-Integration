@@ -33,6 +33,7 @@ import de.pleumann.antenna.misc.Strings;
  * MIDlet OTA server.
  */
 public class OTAServer extends HttpServlet {
+    private final Object lockObject = new Object[0];
 
     private File files;
 
@@ -215,7 +216,8 @@ public class OTAServer extends HttpServlet {
         response.setStatus(HttpServletResponse.SC_OK);
     }
 
-    private synchronized void increaseCounter(String name) {
+    private void increaseCounter(String name) {
+        synchronized (this.lockObject) {
         try {
             String num = this.counters.getValue(name);
             if (num == null) num = "0";
@@ -224,6 +226,7 @@ public class OTAServer extends HttpServlet {
             this.counters.saveToFile(getServletContext().getRealPath("/WEB-INF/") + "/counter.txt");
         }
         catch (Exception ignored) {
+        }
         }
     }
 

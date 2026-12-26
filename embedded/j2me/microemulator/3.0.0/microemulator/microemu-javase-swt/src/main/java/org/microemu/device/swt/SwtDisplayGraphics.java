@@ -400,7 +400,13 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 	
 	public void fillRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) 
 	{
-		this.g.fillRoundRectangle(x, y, width, height, arcWidth, arcHeight);
+		final Color background = this.g.backgroundForFill();
+        this.g.setBackground(this.g.foregroundForFill());
+        try {
+            this.g.fillRoundRectangle(x, y, width, height, arcWidth, arcHeight);
+        } finally {
+            this.g.setBackground(background);
+        }
 	}
 
 	

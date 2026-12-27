@@ -71,7 +71,7 @@ public class Number3d
         return (float) sqrt;
     }
 
-    @Override
+    // The GWT emulation of Object has no clone method.
     public Number3d clone()
     {
         return new Number3d(this.x, this.y, this.z);

@@ -85,6 +85,15 @@ public class GDForm extends GDFormInput
 
     @Override
     public void onEventRaw(final int keyCode, final int deviceId, final boolean repeated) {
+        // Pointer focus is set by the scene without a keyboard traversal.
+        for (int index = 0; index < this.list.size(); index++) {
+            final GDGameLayer item = (GDGameLayer) this.list.get(index);
+            final GDItemAnimationBehavior behavior = (GDItemAnimationBehavior) item.getDimensionalBehavior().getAnimationBehavior();
+            if (behavior instanceof GDTextInputAnimationBehavior && behavior.hasFocus()) {
+                this.focusItemIndex = index;
+                break;
+            }
+        }
         this.logUtil.putF(Integer.toString(keyCode), this, "onEvent");
         this.keyPressed(keyCode);
     }

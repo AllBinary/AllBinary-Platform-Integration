@@ -104,7 +104,7 @@ public class JSONObject {
          * so the clone method returns itself.
          * @return     NULL.
          */
-        @Override
+        // GWT's emulated Object does not declare clone().
         protected final Object clone() {
             return this;
         }

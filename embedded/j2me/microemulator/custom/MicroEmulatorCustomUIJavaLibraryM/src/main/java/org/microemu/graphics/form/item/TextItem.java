@@ -55,7 +55,8 @@ public class TextItem extends CustomCustomItem
         } else if(J2MEUtil.isJ2SE()) {
             offsetX = 0;
             offsetY = -4;
-            offsetWidth = font.stringWidth(labelSet) / 3;
+            //A font that the game loads needs less extra width than the font of the platform
+            offsetWidth = font.stringWidth(labelSet) / (MyFontProcessor.getInstance().isFontLoaded() ? 4 : 3);
         } else if(AndroidUtil.isAndroid()) {
             offsetX = 0;
             offsetY = 0;

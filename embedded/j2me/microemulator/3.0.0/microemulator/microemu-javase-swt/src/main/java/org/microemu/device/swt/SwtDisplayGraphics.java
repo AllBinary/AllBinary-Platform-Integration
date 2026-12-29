@@ -376,7 +376,7 @@ public class SwtDisplayGraphics extends javax.microedition.lcdui.Graphics //impl
 	}
 
         public void drawSubstring(String str, int offset, int len, int x, int y, int anchor) {
-            this.drawString(str.substring(offset, len), x, y, anchor);
+            this.drawString(str.substring(offset, offset + len), x, y, anchor);
         }
 	
 	public void fillArc(int x, int y, int width, int height, int startAngle, int arcAngle) 

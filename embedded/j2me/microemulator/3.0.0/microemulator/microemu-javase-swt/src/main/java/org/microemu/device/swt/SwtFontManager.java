@@ -29,6 +29,7 @@ import java.util.Enumeration;
 import java.util.Hashtable;
 
 import javax.microedition.lcdui.Font;
+import org.allbinary.graphics.threed.SWTJOGLProcessor;
 import org.microemu.app.Common;
 
 import org.microemu.device.impl.FontManagerImpl;
@@ -47,6 +48,10 @@ public class SwtFontManager implements FontManagerImpl {
 
 	static int SIZE_LARGE = 10;
 
+	//AllBinary: the size of the default font, which the menus and all text without its own font use. SwtSystemFont makes
+	//the font 6 smaller, so 18 is 12 point. This is the only place to change the text size of all games.
+	private static final int DEFAULT_FONT_SIZE = 18;
+
 	//AllBinary: the font that the system and proportional faces use. Call init afterwards for fonts that are already made.
 	public static void setFaceName(final String name) {
 		FACE_SYSTEM_NAME = name;
@@ -63,10 +68,15 @@ public class SwtFontManager implements FontManagerImpl {
 	private boolean antialiasing;
 
 	public org.microemu.device.impl.Font getFont(Font meFont) {
+    	//The text of JOGL has its own font and size
+    	int meFontSize = meFont.getSize();
+    	if (meFont == Font.getDefaultFont() && !SWTJOGLProcessor.getInstance().isJOGL()) {
+    		meFontSize = DEFAULT_FONT_SIZE;
+    	}
     	int key = 0;
     	key |= meFont.getFace();
     	key |= meFont.getStyle();
-    	key |= meFont.getSize();
+    	key |= meFontSize;
     	
     	org.microemu.device.impl.Font result = null;
     	if (key >= 0 && key < FONT_ARRAY_SIZE) {
@@ -114,7 +124,7 @@ public class SwtFontManager implements FontManagerImpl {
                 //Using the specified size breaks from the J2ME impl.
                 if(Common.allowJ2SEFontSizing) {
                     //System.out.println(new StringBuffer().append("Sizeable J2SESystemFont: ").append(name).append(" style: ").append(style).append(" size: ").append(meFont.getSize()).toString());
-                    result = new SwtSystemFont(name, style, meFont.getSize(), this.antialiasing);
+                    result = new SwtSystemFont(name, style, meFontSize, this.antialiasing);
                 } else {
                     //System.out.println(new StringBuffer().append("Sizeable J2SESystemFont: ").append(name).append(" style: ").append(style).append(" size: ").append(size).toString());
                     result = new SwtSystemFont(name, style, size, this.antialiasing);

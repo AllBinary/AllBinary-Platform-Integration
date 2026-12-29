@@ -26,6 +26,7 @@ package org.microemu.app.ui.swt;
 import javax.microedition.lcdui.Displayable;
 
 import org.allbinary.graphics.displayable.DisplayInfoSingleton;
+import org.allbinary.graphics.threed.SWTJOGLProcessor;
 import org.allbinary.logic.communication.log.PreLogUtil;
 import org.allbinary.string.CommonStrings;
 import org.allbinary.thread.ARunnable;
@@ -181,20 +182,57 @@ public class SwtDisplayComponent implements DisplayComponent {
             final MIDletAccess midlet = MIDletBridge.getMIDletAccess();
             final DisplayAccess access = midlet == null ? null : midlet.getDisplayAccess();
             if (access != null && access.getCurrent() == this.renderedDisplayable) {
-                final int fullWidth = screen.getFullWidth();
-                final int fullHeight = screen.getFullHeight();
-                if (width == fullWidth && height == fullHeight) {
-                    gc.drawImage(frame.image, 0, 0);
-                } else if (fullWidth > 0 && fullHeight > 0) {
-                    gc.drawImage(frame.image, 0, 0, width, height, 0, 0, fullWidth, fullHeight);
-                }
+                this.drawFrame(gc, frame, width, height, screen);
                 return true;
             }
         }
+
+        if (SWTJOGLProcessor.getInstance().isJOGL()) {
+            // JOGL publishes no frames.
+            screen.paintDisplayable(gc, 0, 0, width, height);
+            if (!screen.isFullScreenMode()) screen.paintControls(gc);
+            return false;
+        }
+
         // First exposure, resize or a display change can precede the next frame.
-        screen.paintDisplayable(gc, 0, 0, width, height);
-        if (!screen.isFullScreenMode()) screen.paintControls(gc);
-        return false;
+        //AllBinary: the displayable is never painted here, on the UI thread. It can wait for a lock of a thread that is
+        //itself waiting for the UI thread (syncExec), and then both wait forever. The last frame is shown until the
+        //new one is published, which redraws the canvas.
+        if (frame != null) this.drawFrame(gc, frame, this.displayWidth, this.displayHeight, screen);
+        this.requestFrame();
+        return true;
+    }
+
+    private void drawFrame(SwtGraphics gc, SwtMutableImage frame, int width, int height, SwtDeviceDisplay screen) {
+        final int fullWidth = screen.getFullWidth();
+        final int fullHeight = screen.getFullHeight();
+        if (width == fullWidth && height == fullHeight) {
+            gc.drawImage(frame.image, 0, 0);
+        } else if (fullWidth > 0 && fullHeight > 0) {
+            gc.drawImage(frame.image, 0, 0, width, height, 0, 0, fullWidth, fullHeight);
+        }
+    }
+
+    //AllBinary: true from requestFrame() until its thread starts to draw, so paints in between start no more threads
+    private volatile boolean frameRequested;
+
+    //Called on the UI thread. The frame is drawn by another thread, so the UI thread waits for nothing.
+    private void requestFrame() {
+        if (this.frameRequested) return;
+        this.frameRequested = true;
+        new Thread(new ARunnable() {
+            public void run() {
+                //Before the size and displayable are read: a paint that finds a newer change requests another frame
+                frameRequested = false;
+                try {
+                    final DisplayInfoSingleton info = DisplayInfoSingleton.getInstance();
+                    repaintRequest(0, 0, info.getLastWidth(), info.getLastHeight());
+                } catch (Exception e) {
+                    final CommonStrings strings = CommonStrings.getInstance();
+                    PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);
+                }
+            }
+        }).start();
     }
 
     public void repaintRequest(int x, int y, int width, int height) {

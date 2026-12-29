@@ -85,6 +85,11 @@ public class GDForm extends GDFormInput
 
     @Override
     public void onEventRaw(final int keyCode, final int deviceId, final boolean repeated) {
+        this.logUtil.putF(Integer.toString(keyCode), this, "onEvent");
+        this.keyPressed(keyCode);
+    }
+
+    private void syncTextFocus() {
         // Pointer focus is set by the scene without a keyboard traversal.
         for (int index = 0; index < this.list.size(); index++) {
             final GDGameLayer item = (GDGameLayer) this.list.get(index);
@@ -94,8 +99,6 @@ public class GDForm extends GDFormInput
                 break;
             }
         }
-        this.logUtil.putF(Integer.toString(keyCode), this, "onEvent");
-        this.keyPressed(keyCode);
     }
 
     @Override
@@ -248,8 +251,8 @@ public class GDForm extends GDFormInput
 //    }
 
     @Override
-    public void keyPressedByDevice(int keyCode, int deviceId) {
-        
+    public void keyPressedByDevice(final int keyCode, final int deviceId) {
+        this.syncTextFocus();
         this.showNotify();
 
         final GameKey gameKey = this.inputToGameKeyMapping.getInstance(keyCode);

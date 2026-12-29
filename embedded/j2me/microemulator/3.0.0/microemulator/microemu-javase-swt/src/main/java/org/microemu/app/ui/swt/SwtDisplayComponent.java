@@ -213,26 +213,44 @@ public class SwtDisplayComponent implements DisplayComponent {
         }
     }
 
-    //AllBinary: true from requestFrame() until its thread starts to draw, so paints in between start no more threads
-    private volatile boolean frameRequested;
+    //AllBinary: both are guarded by frameLock, which is never held while a frame is drawn or published.
+    //A requested frame that no thread has started to draw yet
+    private boolean frameRequested;
+    //Only one thread draws the requested frames, so requests never paint the displayable at the same time
+    private boolean frameThreadRunning;
 
     //Called on the UI thread. The frame is drawn by another thread, so the UI thread waits for nothing.
     private void requestFrame() {
-        if (this.frameRequested) return;
-        this.frameRequested = true;
+        synchronized (this.frameLock) {
+            this.frameRequested = true;
+            if (this.frameThreadRunning) return;
+            this.frameThreadRunning = true;
+        }
         new Thread(new ARunnable() {
             public void run() {
-                //Before the size and displayable are read: a paint that finds a newer change requests another frame
-                frameRequested = false;
-                try {
-                    final DisplayInfoSingleton info = DisplayInfoSingleton.getInstance();
-                    repaintRequest(0, 0, info.getLastWidth(), info.getLastHeight());
-                } catch (Exception e) {
-                    final CommonStrings strings = CommonStrings.getInstance();
-                    PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);
+                while (startRequestedFrame()) {
+                    try {
+                        final DisplayInfoSingleton info = DisplayInfoSingleton.getInstance();
+                        repaintRequest(0, 0, info.getLastWidth(), info.getLastHeight());
+                    } catch (Throwable e) { //also an Error, else no requested frame is drawn any more
+                        final CommonStrings strings = CommonStrings.getInstance();
+                        PreLogUtil.putOE(strings.EXCEPTION, this, strings.EXCEPTION, e);
+                    }
                 }
             }
         }).start();
+    }
+
+    //Before the size and displayable are read: a paint that finds a newer change requests another frame
+    private boolean startRequestedFrame() {
+        synchronized (this.frameLock) {
+            if (this.frameRequested) {
+                this.frameRequested = false;
+                return true;
+            }
+            this.frameThreadRunning = false;
+            return false;
+        }
     }
 
     public void repaintRequest(int x, int y, int width, int height) {

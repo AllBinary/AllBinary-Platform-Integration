@@ -478,10 +478,13 @@ public class GDJSONMapReader {
                 //child = child.getNextSibling()) {
             //String nodeName = child.getNodeName();
             if (t.has(this.mapReaderData.DATA)) {
-                String encoding = t.getString(this.mapReaderData.ENCODING);
-                String comp = t.has(this.mapReaderData.COMPRESSION) ? t.getString(this.mapReaderData.COMPRESSION) : StringUtil.getInstance().EMPTY_STRING;
+                final String encoding = t.has(this.mapReaderData.ENCODING) ? t.getString(this.mapReaderData.ENCODING) : StringUtil.getInstance().EMPTY_STRING;
+                final String comp = t.has(this.mapReaderData.COMPRESSION) ? t.getString(this.mapReaderData.COMPRESSION) : StringUtil.getInstance().EMPTY_STRING;
 
-                if ("base64".equalsIgnoreCase(encoding)) {
+                if (encoding.length() == 0 || "csv".equalsIgnoreCase(encoding)) {
+                    if (comp.length() != 0) { throw new IllegalArgumentException("Compressed numeric tile array"); }
+                    this.readNumericLayer(tiledTileLayer, t.getJSONArray(this.mapReaderData.DATA));
+                } else if ("base64".equalsIgnoreCase(encoding)) {
                         final String enc = t.getString(this.mapReaderData.DATA);
                         final byte[] dec = 
                                 Base64.decode(enc.getBytes());
@@ -629,6 +632,24 @@ public class GDJSONMapReader {
     }
 
 
+    // Tiled stores unencoded JSON layers as row-major arrays of unsigned global IDs.
+    private void readNumericLayer(final TileLayer layer, final JSONArray ids) throws Exception {
+        final int width = layer.getWidth();
+        final int height = layer.getHeight();
+        if (ids.length() != (long) width * height) {
+            throw new IllegalArgumentException("Tile count does not match the layer dimensions");
+        }
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                final long gid = ids.getLong(y * width + x);
+                if (gid < 0 || gid > 0xffffffffL) {
+                    throw new IllegalArgumentException("Tile ID outside unsigned 32-bit range");
+                }
+                this.setTileAtFromTileId(layer, y, x, (int) gid);
+            }
+        }
+    }
+
     //private final String TILE_LABEL = " tile: ";
     //private final String SET_TILE_AT_FROM_TILE_ID = "setTileAtFromTileId";
     
@@ -641,8 +662,7 @@ public class GDJSONMapReader {
      * @param tileGid global id of the tile as read from the file
      */
     protected void setTileAtFromTileId(final TileLayer tileLayer, final int y, final int x, final int tileGid) {
-        //(tileGid & (int)~this.mapReaderData.ALL_FLAGS)
-        final Tile tile = this.getTileForTileGID(tileGid);
+        final Tile tile = this.getTileForTileGID(tileGid & ~(int) this.mapReaderData.ALL_FLAGS);
 
         final int flags = tileGid & (int) this.mapReaderData.ALL_FLAGS;
 

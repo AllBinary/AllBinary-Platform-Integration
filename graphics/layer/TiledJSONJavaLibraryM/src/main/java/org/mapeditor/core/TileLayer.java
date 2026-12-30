@@ -30,10 +30,10 @@
  */
 package org.mapeditor.core;
 
-import org.allbinary.graphics.GPoint;
+
 import org.allbinary.graphics.PointFactory;
 import org.allbinary.graphics.Rectangle;
-import org.allbinary.math.RectangleCollisionUtil;
+
 import org.allbinary.util.ABHashtable;
 
 /**
@@ -45,7 +45,7 @@ import org.allbinary.util.ABHashtable;
  */
 public class TileLayer extends TileLayerData {
 
-    private final RectangleCollisionUtil rectangleCollisionUtil = RectangleCollisionUtil.getInstance();
+    //private final RectangleCollisionUtil rectangleCollisionUtil = RectangleCollisionUtil.getInstance();
     
     private final ABHashtable<Object, Properties> tileInstanceProperties = new ABHashtable<Object, Properties>();
     
@@ -325,10 +325,10 @@ public class TileLayer extends TileLayerData {
      * @param tile the tile object to place
      */
     public void setTileAt(final int tx, final int ty, final Tile tile) {
-        final Rectangle rect = this.getBounds();
-        final GPoint point = rect.getPoint();
-        if (this.rectangleCollisionUtil.isInside(point.getX(), point.getY(), rect.getMaxX(), rect.getMaxY(), tx, ty)) {
-        //if (.contains(tx, ty)) {
+        //final Rectangle rect = this.getBounds();
+        //final GPoint point = rect.getPoint();
+        //if (this.rectangleCollisionUtil.isInside(point.getX(), point.getY(), rect.getMaxX(), rect.getMaxY(), tx, ty)) {
+        if (this.containsTile(tx, ty)) {
             this.tileMap[ty - this.yP][tx - this.xP] = tile;
             if(tile != null) {
                 this.tileToIdArray[ty - this.yP][tx - this.xP] = tile.idP;
@@ -359,12 +359,18 @@ public class TileLayer extends TileLayerData {
      * @param flags int containing bit flags
      */
     public void setFlagsAt(final int tx, final int ty, final int flags) {
-        final Rectangle rect = this.getBounds();
-        final GPoint point = rect.getPoint();
-        if (this.rectangleCollisionUtil.isInside(point.getX(), point.getY(), rect.getMaxX(), rect.getMaxY(), tx, ty)) {
-        //if (getBounds().contains(tx, ty)) {
+        //final Rectangle rect = this.getBounds();
+        //final GPoint point = rect.getPoint();
+        //if (this.rectangleCollisionUtil.isInside(point.getX(), point.getY(), rect.getMaxX(), rect.getMaxY(), tx, ty)) {
+        if (this.containsTile(tx, ty)) {
             this.flags[ty - this.yP][tx - this.xP] = flags;
         }
+    }
+
+    private boolean containsTile(final int tx, final int ty) {
+        final int column = tx - this.xP;
+        final int row = ty - this.yP;
+        return column >= 0 && column < this.widthP && row >= 0 && row < this.heightP;
     }
 
     /**

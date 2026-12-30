@@ -169,6 +169,14 @@ public class SwtInputMethod extends InputMethodImpl {
 		throw new IllegalArgumentException();
 	}
 
+	// Avian and J2SE use raw SWT codes. Hosts using GameInputPC opt into VK_ENTER.
+	private static int normalizeEnter(final int keyCode) {
+		if ((keyCode == SWT.CR || keyCode == SWT.KEYPAD_CR) && Boolean.getBoolean("allbinary.swt.pcKeyMapping")) {
+			return 10;
+		}
+		return keyCode;
+	}
+
 	private boolean commonKeyPressed(KeyEvent ev) {
             //System.out.println("commonKeyPressed: " + ev.keyCode);
 		final int keyCode = ev.keyCode;
@@ -211,7 +219,7 @@ public class SwtInputMethod extends InputMethodImpl {
 				break;
 			}
                         //System.out.println("SwtInputMethod::keyPressed " + midpKeyCode);
-			MIDletBridge.getMIDletAccess().getDisplayAccess().keyPressed(midpKeyCode);
+			MIDletBridge.getMIDletAccess().getDisplayAccess().keyPressed(SwtInputMethod.normalizeEnter(midpKeyCode));
 			return true;
 		}
 
@@ -420,7 +428,7 @@ public class SwtInputMethod extends InputMethodImpl {
 			}
 
                         //System.out.println("SwtInputMethod::keyReleased " + midpKeyCode);
-			da.keyReleased(midpKeyCode);
+			da.keyReleased(SwtInputMethod.normalizeEnter(midpKeyCode));
 		}
 	}
 

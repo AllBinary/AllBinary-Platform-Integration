@@ -196,7 +196,10 @@ public class RecordEnumerationImpl implements RecordEnumeration
 			try {
 				int recordId = 1;
 				int i = 0;
-				while (i < this.recordStoreImpl.getNumRecords()) {
+				// Every added record raises the version, so no record id is higher than the version.
+				// Without this limit a store with fewer records than its header says never ends the loop.
+				final int highestRecordId = this.recordStoreImpl.getVersion();
+				while (i < this.recordStoreImpl.getNumRecords() && recordId <= highestRecordId) {
 					try {
 			            byte[] data = this.recordStoreImpl.getRecord(recordId);
 			            i++;
